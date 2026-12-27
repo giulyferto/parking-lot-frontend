@@ -306,6 +306,8 @@ export interface SpotRowSpec {
   codePrefix: string
   codeStart: number
   codePad: number
+  /** Number from the far end of the line back to p0. */
+  reverseCodes?: boolean
   vehicleType: VehicleType
 }
 
@@ -321,6 +323,11 @@ export interface SpotRowPlacement {
 
 function normalizeDeg(d: number): number {
   return ((d % 360) + 360) % 360
+}
+
+/** Extra turn that keeps a bay's code from being drawn upside down. */
+export function uprightTurn(rotationDeg: number): 0 | 180 {
+  return Math.cos((rotationDeg * Math.PI) / 180) < -1e-6 ? 180 : 0
 }
 
 export function spotRowCapacity(
@@ -363,7 +370,7 @@ export function computeSpotRow(spec: SpotRowSpec): SpotRowPlacement[] {
     const along = (k + 0.5) * pitch 
     const baseX = p0[0] + ux * along
     const baseY = p0[1] + uy * along
-    const num = spec.codeStart + k
+    const num = spec.codeStart + (spec.reverseCodes ? spec.count - 1 - k : k)
     out.push({
       posX: baseX + dirX * (spec.stallDepthM / 2),
       posY: baseY + dirY * (spec.stallDepthM / 2),

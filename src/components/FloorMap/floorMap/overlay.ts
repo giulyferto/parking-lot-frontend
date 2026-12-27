@@ -7,7 +7,7 @@ import {
   RULER_STROKE,
   WALL_MAGNET_PX,
 } from '../floorElementStyles'
-import { distance, formatMeters, insertVertex, setVertex, snapToGrid, type Point } from '../geometry'
+import { distance, formatMeters, insertVertex, setVertex, uprightTurn, type Point } from '../geometry'
 import { renderElement } from '../floorElements'
 import { streetSetupStyle, streetSetupWidth } from '../floorPlanEditor/types'
 import type { FloorPlanEditorBag } from '../useFloorPlanEditor'
@@ -158,10 +158,12 @@ export function drawOverlay(
     }
   }
 
-  // Show what the wall tool is about to stick to, also before the first click:
+  // Show what the wall or parking row tool is about to stick to, also before the first click:
   // a filled square on a corner or wall end, a filled dot along a wall.
-  if (editor.tool === 'wall' && cursor) {
-    const { point, kind } = editor.snapWall(cursor, magnetM)
+  const sticky =
+    editor.tool === 'wall' ? editor.snapWall : spotRowTool?.active ? spotRowTool.snapPoint : null
+  if (sticky && cursor) {
+    const { point, kind } = sticky(cursor, magnetM)
     if (kind !== 'free') {
       const r = handleR * 1.4
       overlay
@@ -338,45 +340,79 @@ export function drawOverlay(
   if (rt?.active && rt.baseline) {
     const { p0, p1 } = rt.baseline
     const g = overlay.append('g').attr('class', 'row-preview')
-    g.append('line')
-      .attr('x1', p0[0])
-      .attr('y1', p0[1])
-      .attr('x2', p1[0])
-      .attr('y2', p1[1])
-      .attr('stroke', SPOT_SELECTED_STROKE)
-      .attr('stroke-width', 1.5)
-      .attr('stroke-dasharray', '4 3')
-      .style('vector-effect', 'non-scaling-stroke')
-    g.selectAll<SVGRectElement, (typeof rt.placements)[number]>('rect.row-cell')
-      .data(rt.placements)
-      .enter()
-      .append('rect')
-      .attr('class', 'row-cell')
-      .attr('transform', (p) => `translate(${p.posX},${p.posY}) rotate(${p.rotation})`)
-      .attr('x', (p) => -p.width / 2)
-      .attr('y', (p) => -p.height / 2)
-      .attr('width', (p) => p.width)
-      .attr('height', (p) => p.height)
-      .attr('rx', 0.15)
-      .attr('fill', 'rgba(37,99,235,0.08)')
-      .attr('stroke', SPOT_SELECTED_STROKE)
-      .attr('stroke-width', 1.5)
-      .attr('stroke-dasharray', '4 3')
-      .style('vector-effect', 'non-scaling-stroke')
     const rowFont = pxToMeters(12, k)
-    g.append('text')
-      .attr('x', (p0[0] + p1[0]) / 2)
-      .attr('y', (p0[1] + p1[1]) / 2 - rowFont)
-      .attr('text-anchor', 'middle')
-      .attr('font-family', '"IBM Plex Mono", ui-monospace, monospace')
-      .attr('font-size', rowFont)
-      .attr('fill', SPOT_SELECTED_STROKE)
-      .attr('stroke', 'rgba(255,255,255,0.9)')
-      .attr('stroke-width', rowFont * 0.22)
-      .style('paint-order', 'stroke')
-      .text(`${rt.placements.length} ${rt.placements.length === 1 ? 'bay' : 'bays'}`)
-    if (rt.phase === 'ready') {
-      const pts: [Point, Point] = [p0, p1]
+    // The line only guides the drawing: a placed row is just its bays.
+    if (rt.phase === 'drawing') {
+      g.append('line')
+        .attr('x1', p0[0])
+        .attr('y1', p0[1])
+        .attr('x2', p1[0])
+        .attr('y2', p1[1])
+        .attr('stroke', SPOT_SELECTED_STROKE)
+        .attr('stroke-width', 1.5)
+        .attr('stroke-dasharray', '4 3')
+        .style('vector-effect', 'non-scaling-stroke')
+      // The count goes across the line from the bays, clear of their codes.
+      const mid: Point = [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2]
+      const lineLen = distance(p0, p1) || 1
+      const across: Point = [-(p1[1] - p0[1]) / lineLen, (p1[0] - p0[0]) / lineLen]
+      const bay = rt.placements[0]
+      const baySide = bay
+        ? Math.sign((bay.posX - p0[0]) * across[0] + (bay.posY - p0[1]) * across[1]) || 1
+        : 1
+      g.append('text')
+        .attr('x', mid[0] - across[0] * baySide * rowFont * 2)
+        .attr('y', mid[1] - across[1] * baySide * rowFont * 1.4)
+        .attr('text-anchor', 'middle')
+        .attr('dominant-baseline', 'central')
+        .attr('font-family', '"IBM Plex Mono", ui-monospace, monospace')
+        .attr('font-size', rowFont)
+        .attr('fill', SPOT_SELECTED_STROKE)
+        .attr('stroke', 'rgba(255,255,255,0.9)')
+        .attr('stroke-width', rowFont * 0.22)
+        .style('paint-order', 'stroke')
+        .text(`${rt.placements.length} ${rt.placements.length === 1 ? 'bay' : 'bays'}`)
+    }
+    // The preview stays until the floor's own bays take over, so nothing blinks.
+    if (rt.phase === 'drawing' || !rt.landed) {
+      g.selectAll<SVGRectElement, (typeof rt.placements)[number]>('rect.row-cell')
+        .data(rt.placements)
+        .enter()
+        .append('rect')
+        .attr('class', 'row-cell')
+        .attr('transform', (p) => `translate(${p.posX},${p.posY}) rotate(${p.rotation})`)
+        .attr('x', (p) => -p.width / 2)
+        .attr('y', (p) => -p.height / 2)
+        .attr('width', (p) => p.width)
+        .attr('height', (p) => p.height)
+        .attr('rx', 0.15)
+        .attr('fill', 'rgba(37,99,235,0.08)')
+        .attr('stroke', SPOT_SELECTED_STROKE)
+        .attr('stroke-width', 1.5)
+        .attr('stroke-dasharray', '4 3')
+        .style('vector-effect', 'non-scaling-stroke')
+      g.selectAll<SVGTextElement, (typeof rt.placements)[number]>('text.row-code')
+        .data(rt.placements)
+        .enter()
+        .append('text')
+        .attr('class', 'row-code')
+        .attr(
+          'transform',
+          (p) => `translate(${p.posX},${p.posY}) rotate(${p.rotation + uprightTurn(p.rotation)})`,
+        )
+        .attr('text-anchor', 'middle')
+        .attr('dominant-baseline', 'central')
+        .attr('font-family', '"IBM Plex Mono", ui-monospace, monospace')
+        .attr('font-size', pxToMeters(11, k))
+        .attr('font-weight', 700)
+        .attr('fill', SPOT_SELECTED_STROKE)
+        .attr('stroke', 'rgba(255,255,255,0.9)')
+        .attr('stroke-width', rowFont * 0.24)
+        .style('paint-order', 'stroke')
+        .text((p) => p.code)
+    }
+    if (rt.phase === 'ready' && rt.ends) {
+      const pts = rt.ends
       const rowEnds = g
         .selectAll<SVGCircleElement, 0 | 1>('circle.rb')
         .data([0, 1] as const)
@@ -392,15 +428,36 @@ export function drawOverlay(
         .style('vector-effect', 'non-scaling-stroke')
         .style('pointer-events', 'all')
         .style('cursor', 'pointer')
+      let endMoved = false
       const rowDrag = d3
         .drag<SVGCircleElement, 0 | 1>()
         .container(dragContainer)
-        .on('start', (event) => event.sourceEvent.stopPropagation())
-        .on('drag', function (event) {
-          const p = snapToGrid([event.x, event.y], editor.gridStepM)
-          d3.select(this).attr('cx', p[0]).attr('cy', p[1])
+        .on('start', (event) => {
+          event.sourceEvent.stopPropagation()
+          endMoved = false
         })
-        .on('end', (event, i) => rt.moveBaselineEnd(i, [event.x, event.y]))
+        .on('drag', function (event, i) {
+          endMoved = true
+          const p = rt.snapEnd(i, [event.x, event.y], magnetM)
+          d3.select(this).attr('cx', p[0]).attr('cy', p[1])
+          const fixed = pts[i === 0 ? 1 : 0]
+          g.selectAll('line.row-drag')
+            .data([0])
+            .join('line')
+            .attr('class', 'row-drag')
+            .attr('x1', fixed[0])
+            .attr('y1', fixed[1])
+            .attr('x2', p[0])
+            .attr('y2', p[1])
+            .attr('stroke', SPOT_SELECTED_STROKE)
+            .attr('stroke-width', 1.5)
+            .attr('stroke-dasharray', '4 3')
+            .style('vector-effect', 'non-scaling-stroke')
+        })
+        .on('end', (event, i) => {
+          g.selectAll('line.row-drag').remove()
+          if (endMoved) rt.moveBaselineEnd(i, [event.x, event.y], magnetM)
+        })
       rowEnds.call(rowDrag)
     }
   }

@@ -27,6 +27,6 @@ export const TOOL_HINT: Record<EditorTool, string> = {
   street: 'Click the start, each corner and the end · double-click or press Enter to finish · Esc cancels',
   column: 'Click to drop a column',
   entrance: 'Draw the boundary first · then click the two ends of the opening — it snaps onto the wall',
-  spotRow: 'Click the two ends of the row along the aisle · Esc cancels',
+  spotRow: 'Click the two ends of the row — it sticks to walls and other bays · F switches side · Esc finishes',
   calibrate: 'Click two points across a distance you know, then enter it on the right',
 }

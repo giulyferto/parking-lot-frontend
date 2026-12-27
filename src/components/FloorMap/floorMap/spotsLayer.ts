@@ -1,7 +1,7 @@
 import * as d3 from 'd3'
 import type { Spot } from '../../../types'
 import { SPOT_COLORS, SPOT_LABEL_COLOR, SPOT_SELECTED_STROKE, SPOT_STROKE } from '../spotColors'
-import { bboxOfSpots, snapBoxMove, type Point } from '../geometry'
+import { bboxOfSpots, snapBoxMove, uprightTurn, type Point } from '../geometry'
 import type { SelectionDrag } from './selection'
 
 export interface SpotsLayerCtx {
@@ -155,6 +155,7 @@ export function renderSpotsLayer(
 
   merged
     .select<SVGTextElement>('text.spot-label')
+    .attr('transform', (d) => `rotate(${uprightTurn(d.rotation)})`)
     .attr('font-size', labelFont)
     .attr('stroke-width', labelFont * 0.28)
     .text((d) => d.code)

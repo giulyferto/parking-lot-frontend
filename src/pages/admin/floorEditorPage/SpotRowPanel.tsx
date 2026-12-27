@@ -13,7 +13,7 @@ export function SpotRowPanel({
   onDone: () => void
   onEditSetup: () => void
 }) {
-  const { params, placements, clash } = tool
+  const { params, placements } = tool
   const sinPhi = Math.max(Math.sin((params.angleDeg * Math.PI) / 180), 1e-3)
   const pitch = params.stallWidthM / sinPhi
   const first = placements[0]?.code
@@ -26,8 +26,9 @@ export function SpotRowPanel({
 
       {tool.phase === 'idle' && (
         <p className="mb-3 text-xs leading-relaxed text-slate-500">
-          Click the two ends of the row along the aisle on the plan - the bays are created as soon as
-          the second click lands. Drag an endpoint afterwards to reposition the row.
+          Click the two ends of the row along the aisle on the plan - the bays go to the side
+          where they fit and are created with the second click. Any change afterwards is saved by
+          itself.
         </p>
       )}
 
@@ -77,23 +78,9 @@ export function SpotRowPanel({
               </label>
             )}
 
-            <div>
-              <span className={microLabel}>Side of the line</span>
-              <div className="flex flex-wrap gap-1.5">
-                {(['left', 'right'] as const).map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => tool.setParams({ side: s })}
-                    className={`${presetChip} ${
-                      params.side === s ? 'border-blue-200 bg-blue-50 text-blue-700' : ''
-                    }`}
-                  >
-                    {s === 'left' ? 'Left of line' : 'Right of line'}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <button type="button" onClick={tool.switchSide} className={presetChip}>
+              Switch side (F)
+            </button>
 
             {params.angleDeg !== 90 && (
               <label className="flex items-center gap-2">
@@ -119,18 +106,22 @@ export function SpotRowPanel({
               className={`${field} px-2 py-1.5`}
             />
           </label>
-          <label className="w-20">
+          <label className="w-24">
             <span className={microLabel}>Start</span>
             <input
               type="number"
               min="0"
               step="1"
-              value={params.codeStart}
-              onChange={(e) => tool.setParams({ codeStart: num(e.target.value) })}
+              value={params.codeStart ?? ''}
+              placeholder={String(tool.startNumber)}
+              title="Empty = the first number where the whole row fits"
+              onChange={(e) =>
+                tool.setParams({ codeStart: e.target.value === '' ? null : Number(e.target.value) })
+              }
               className={`${field} px-2 py-1.5`}
             />
           </label>
-          <label className="w-20">
+          <label className="w-16">
             <span className={microLabel}>Pad</span>
             <input
               type="number"
@@ -142,6 +133,15 @@ export function SpotRowPanel({
             />
           </label>
         </div>
+
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={params.reverseCodes}
+            onChange={(e) => tool.setParams({ reverseCodes: e.target.checked })}
+          />
+          Number from the other end
+        </label>
       </div>
 
       <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
@@ -159,30 +159,26 @@ export function SpotRowPanel({
         ) : (
           <p className="text-slate-400">Draw a baseline to preview the row.</p>
         )}
-        {clash.length > 0 && (
+        {params.codeStart != null && tool.startNumber !== params.codeStart && (
           <p className="mt-1 font-semibold text-amber-600">
-            Codes already in use: {clash.map((p) => p.code).join(', ')} - the code start will
-            auto-advance past them when this saves.
+            From {params.codeStart} the row would run into codes in use, so it starts at{' '}
+            {tool.startNumber}.
           </p>
+        )}
+        {tool.phase === 'ready' && (
+          <p className="mt-1 text-slate-400">{tool.busy || !tool.synced ? 'Saving…' : 'Saved'}</p>
         )}
       </div>
 
       <div className="mt-3 flex gap-2">
-        {tool.committed && (
-          <button
-            type="button"
-            disabled={tool.phase !== 'ready' || tool.busy || placements.length === 0}
-            onClick={() => void tool.applyChanges()}
-            className={`${btn.primary} flex-1`}
-          >
-            {tool.busy ? 'Updating…' : `Update ${placements.length || ''} ${placements.length === 1 ? 'bay' : 'bays'}`}
-          </button>
-        )}
         <button
           type="button"
           disabled={tool.busy}
-          onClick={onDone}
-          className={tool.committed ? btn.ghost : `${btn.primary} flex-1`}
+          onClick={async () => {
+            await tool.finish()
+            onDone()
+          }}
+          className={`${btn.primary} flex-1`}
         >
           Done
         </button>

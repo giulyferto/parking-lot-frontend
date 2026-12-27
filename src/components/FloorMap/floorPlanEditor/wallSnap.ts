@@ -18,7 +18,7 @@ interface WallSnapOptions {
 }
 
 type Segment = [Point, Point]
-type WallSource = Pick<FloorElement, 'kind' | 'geometry'>
+export type WallSource = Pick<FloorElement, 'kind' | 'geometry'>
 
 function wallSegments(elements: WallSource[]): Segment[] {
   const segments: Segment[] = []

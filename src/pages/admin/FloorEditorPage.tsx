@@ -58,6 +58,7 @@ export function FloorEditorPage() {
     handleSetStatusMany,
     handleCreateSpot,
     handleCommitRow,
+    handleRenumber,
     spotRowBusyRef,
     spotRowResetRef,
     spotRowPhaseRef,
@@ -206,13 +207,12 @@ export function FloorEditorPage() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [editor.tool, editor.selectedElementId, selectionSize, clearSelection, handleDeleteSelection])
 
-  const existingCodes = useMemo(() => new Set(spots.map((s) => s.code)), [spots])
-
   const spotRow = useSpotRowTool({
     active: editor.tool === 'spotRow',
     gridStepM: snapEnabled ? gridStepM : 0,
     snapEnabled,
-    existingCodes,
+    spots,
+    elements,
     onCommitRow: handleCommitRow,
   })
 
@@ -346,6 +346,19 @@ export function FloorEditorPage() {
             </>
           )}
           <AddSpotForm onCreate={handleCreateSpot} />
+          {spots.length > 0 && (
+            <button
+              type="button"
+              disabled={spotRow.busy || undoStack.busy}
+              onClick={() => {
+                if (editor.tool === 'spotRow') setTool('select')
+                void handleRenumber()
+              }}
+              className="-mt-2 text-xs font-semibold text-blue-600 hover:text-blue-700 disabled:opacity-40"
+            >
+              Renumber all bays to close gaps…
+            </button>
+          )}
           <hr className="border-slate-100" />
           {selectedSpots.length === 1 && selectedElements.length === 0 ? (
             <SpotEditor

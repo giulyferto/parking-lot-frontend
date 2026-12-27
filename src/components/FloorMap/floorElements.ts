@@ -48,7 +48,7 @@ export function pathDForGeometry(g: Geometry, close: boolean): string {
   )
 }
 
-function streetWidth(el: FloorElement): number {
+export function streetWidth(el: FloorElement): number {
   return el.style?.widthM ?? STREET_DEFAULT_WIDTH_M
 }
 
@@ -62,7 +62,7 @@ export function streetRadius(el: FloorElement): number {
 }
 
 /** An element's line as drawn: a street's corners are rounded, the rest is its geometry. */
-function linePoints(el: FloorElement): Point[] {
+export function linePoints(el: FloorElement): Point[] {
   const g = el.geometry
   if (g.type === 'Point') return [g.coordinates]
   return el.kind === 'STREET' && g.type === 'LineString'
@@ -315,7 +315,7 @@ export function renderElement(
 
 // ---- hit testing -----------------------------------------------------------
 
-function pointInRing(p: Point, ring: Point[]): boolean {
+export function pointInRing(p: Point, ring: Point[]): boolean {
   let inside = false
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
     const [xi, yi] = ring[i]

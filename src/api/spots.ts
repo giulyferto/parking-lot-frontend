@@ -30,6 +30,14 @@ export async function updateSpotLayout(spotId: string, input: SpotLayoutInput): 
   return data
 }
 
+/** Renames several bays of a floor at once, all or nothing - codes can be shifted or swapped. */
+export async function updateSpotCodes(
+  floorId: string,
+  codes: { id: string; code: string }[],
+): Promise<void> {
+  await apiClient.patch(`/api/floors/${floorId}/spots/codes`, { codes })
+}
+
 export async function updateSpotStatus(spotId: string, status: SpotStatus): Promise<Spot> {
   const { data } = await apiClient.patch<Spot>(`/api/spots/${spotId}/status`, { status })
   return data

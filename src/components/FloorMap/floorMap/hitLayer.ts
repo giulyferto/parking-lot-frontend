@@ -59,20 +59,23 @@ export function bindHitLayer(
   const activeEditor = editor
   const rowActive = !!spotRowTool?.active
   const placing = activeEditor.tool !== 'select'
+  const magnetM = () => pxToMeters(WALL_MAGNET_PX, d3.zoomTransform(svgEl).k || 1)
   const place = (event: MouseEvent) => {
     const [mx, my] = d3.pointer(event, viewportNode)
-    if (rowActive && spotRowTool) spotRowTool.canvasClick([mx, my])
-    else activeEditor.canvasClick([mx, my], pxToMeters(WALL_MAGNET_PX, d3.zoomTransform(svgEl).k || 1))
+    if (rowActive && spotRowTool) spotRowTool.canvasClick([mx, my], magnetM())
+    else activeEditor.canvasClick([mx, my], magnetM())
   }
   hit
     .style('cursor', placing ? 'crosshair' : 'default')
     .on('mousemove', (event: MouseEvent) => {
+      // Mid-drag, redrawing would throw away the handle being dragged.
+      if (event.buttons !== 0) return
       const world = d3.pointer(event, viewportNode) as Point
       cursorRef.current = world
       const previews = activeEditor.tool === 'wall' || activeEditor.tool === 'street'
       if (activeEditor.draft?.mode === 'shape' || previews) redrawOverlay(d3.zoomTransform(svgEl).k || 1)
-      if (rowActive && spotRowTool?.baseline) {
-        spotRowTool.handlePointerMove(world)
+      if (rowActive && spotRowTool) {
+        spotRowTool.handlePointerMove(world, magnetM())
         redrawOverlay(d3.zoomTransform(svgEl).k || 1)
       }
     })
