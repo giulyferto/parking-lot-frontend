@@ -299,7 +299,12 @@ export function renderElement(
         const square = el.style?.shape === 'square'
         const shape = g.append(square ? 'rect' : 'circle')
         if (square) {
-          shape.attr('x', x - r).attr('y', y - r).attr('width', r * 2).attr('height', r * 2)
+          shape
+            .attr('x', x - r)
+            .attr('y', y - r)
+            .attr('width', r * 2)
+            .attr('height', r * 2)
+            .attr('transform', `rotate(${el.style?.rotationDeg ?? 0}, ${x}, ${y})`)
         } else {
           shape.attr('cx', x).attr('cy', y).attr('r', r)
         }

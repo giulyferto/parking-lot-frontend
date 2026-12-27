@@ -104,6 +104,7 @@ export interface FloorElementStyle {
   widthM?: number // STREET: real width in meters; BOUNDARY: wall thickness in meters
   radiusM?: number // COLUMN: radius in meters (half the side for a square column); STREET: curve radius along its centerline, default = its width
   lanes?: number // STREET: how many lanes its dividing lines mark; default from the width
+  rotationDeg?: number // square COLUMN: its own angle, default 0
   shape?: ColumnShape // COLUMN: default 'circle'
   label?: string // LABEL text; optional caption on any kind
   opacity?: number // 0..1

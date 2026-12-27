@@ -5,6 +5,8 @@ import { listSpots } from '../../api/spots'
 import { listFloorElements } from '../../api/floorElements'
 import { FloorMap } from '../../components/FloorMap/FloorMap'
 import { useFloorPlanEditor, type EditorTool } from '../../components/FloorMap/useFloorPlanEditor'
+import { isTyping } from '../../components/FloorMap/floorPlanEditor/useKeyboardShortcuts'
+import { canRotate } from '../../components/FloorMap/rotation'
 import { useSpotRowTool } from '../../components/FloorMap/useSpotRowTool'
 import { useUndoStack } from './useUndoStack'
 import { AddSpotForm, SelectionPanel, SpotEditor } from './floorEditorPage/SpotPanels'
@@ -76,7 +78,7 @@ export function FloorEditorPage() {
     reload,
   })
 
-  const { moveSelection, deleteSelection } = useSelectionActions({
+  const { moveSelection, rotateSelection, deleteSelection } = useSelectionActions({
     floorId,
     setSpots,
     setElements,
@@ -179,6 +181,28 @@ export function FloorEditorPage() {
     (dx: number, dy: number) => void moveSelection(selectedSpots, selectedElements, dx, dy),
     [moveSelection, selectedSpots, selectedElements],
   )
+
+  // What a turn applies to: the multi-selection, or the element being edited.
+  const turnElements = useMemo(
+    () => (editor.selectedElement ? [...selectedElements, editor.selectedElement] : selectedElements),
+    [editor.selectedElement, selectedElements],
+  )
+  const rotatable = editor.tool === 'select' && canRotate(selectedSpots, turnElements)
+  const handleRotate = useCallback(
+    (deg: number) => void rotateSelection(selectedSpots, turnElements, deg),
+    [rotateSelection, selectedSpots, turnElements],
+  )
+
+  useEffect(() => {
+    if (!rotatable) return
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key.toLowerCase() !== 'r' || e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return
+      e.preventDefault()
+      handleRotate(e.shiftKey ? -90 : 90)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [rotatable, handleRotate])
 
   const handleDeleteSelection = useCallback(() => {
     void deleteSelection(selectedSpots, selectedElements)
@@ -322,6 +346,7 @@ export function FloorEditorPage() {
                   onElementClick={handleElementClick}
                   onElementDragStart={selectOnlyElement}
                   onSelectionDragEnd={handleSelectionDragEnd}
+                  onSelectionRotateEnd={handleRotate}
                   onMarqueeSelect={handleMarqueeSelect}
                   onCanvasClick={clearSelection}
                 />
@@ -366,10 +391,17 @@ export function FloorEditorPage() {
               key={editor.selectedElement.id}
               editor={editor}
               element={editor.selectedElement}
+              onRotate={rotatable ? handleRotate : undefined}
             />
           ) : selectedSpots.length === 1 && selectedElements.length === 0 ? (
             <SpotEditor
-              key={selectedSpots[0].id}
+              // Remounted when the plan changes its size or angle, so the fields follow.
+              key={[
+                selectedSpots[0].id,
+                selectedSpots[0].width,
+                selectedSpots[0].height,
+                selectedSpots[0].rotation,
+              ].join()}
               spot={selectedSpots[0]}
               onClose={clearSelection}
               onChanged={reload}
@@ -381,6 +413,7 @@ export function FloorEditorPage() {
               elements={selectedElements}
               onClose={clearSelection}
               onSetStatus={(status: SpotStatus) => handleSetStatusMany(selectedSpots, status)}
+              onRotate={handleRotate}
               onDelete={handleDeleteSelection}
             />
           ) : null}

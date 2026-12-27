@@ -4,6 +4,7 @@ import type { SpotLayoutInput } from '../../../api/spots'
 import { createFloorElement, deleteFloorElement, updateFloorElement } from '../../../api/floorElements'
 import type { FloorElementInput } from '../../../api/floorElements'
 import { translateGeometry } from '../../../components/FloorMap/geometry'
+import { canRotate, rotateElement, rotateSpot, rotationCenter } from '../../../components/FloorMap/rotation'
 import type { FloorElement, Spot } from '../../../types'
 import type { UndoStackBag } from '../useUndoStack'
 
@@ -13,7 +14,7 @@ function layoutOf(s: Spot): SpotLayoutInput {
 
 /**
  * Actions on the mixed spot + element multi-selection. Each one is a single
- * undo entry covering both kinds, so undoing a group move or delete restores
+ * undo entry covering both kinds, so undoing a group move, turn or delete restores
  * the whole selection at once.
  */
 export function useSelectionActions({
@@ -29,47 +30,78 @@ export function useSelectionActions({
   undoStack: UndoStackBag
   reload: () => void
 }) {
-  const moveSelection = useCallback(
-    async (spots: Spot[], elements: FloorElement[], dx: number, dy: number) => {
-      if ((dx === 0 && dy === 0) || spots.length + elements.length === 0) return
-      const spotBefore = spots.map(layoutOf)
-      const spotAfter = spotBefore.map((l) => ({ ...l, posX: l.posX + dx, posY: l.posY + dy }))
-      const geomBefore = elements.map((e) => e.geometry)
-      const geomAfter = geomBefore.map((g) => translateGeometry(g, dx, dy))
-
-      const apply = (layouts: SpotLayoutInput[], geoms: typeof geomBefore) =>
+  // `spotsAfter` / `elementsAfter` are the same items, in the same order, as
+  // they should end up.
+  const transformSelection = useCallback(
+    async (
+      spots: Spot[],
+      elements: FloorElement[],
+      spotsAfter: Spot[],
+      elementsAfter: FloorElement[],
+    ) => {
+      const apply = (toSpots: Spot[], toElements: FloorElement[]) =>
         Promise.all([
-          ...spots.map((s, i) => updateSpotLayout(s.id, layouts[i])),
-          ...elements.map((e, i) => updateFloorElement(e.id, { geometry: geoms[i] })),
+          ...toSpots.map((s) => updateSpotLayout(s.id, layoutOf(s))),
+          ...toElements.map((e, i) =>
+            updateFloorElement(e.id, {
+              geometry: e.geometry,
+              ...(elements[i].style !== elementsAfter[i].style && { style: e.style }),
+            }),
+          ),
         ])
 
-      const spotIdx = new Map(spots.map((s, i) => [s.id, i]))
-      const elIdx = new Map(elements.map((e, i) => [e.id, i]))
+      const spotById = new Map(spotsAfter.map((s) => [s.id, s]))
+      const elementById = new Map(elementsAfter.map((e) => [e.id, e]))
       setSpots((prev) =>
-        prev.map((s) => (spotIdx.has(s.id) ? { ...s, ...spotAfter[spotIdx.get(s.id)!] } : s)),
+        prev.map((s) => (spotById.has(s.id) ? { ...s, ...layoutOf(spotById.get(s.id)!) } : s)),
       )
-      setElements((prev) =>
-        prev.map((e) => (elIdx.has(e.id) ? { ...e, geometry: geomAfter[elIdx.get(e.id)!] } : e)),
-      )
+      setElements((prev) => prev.map((e) => elementById.get(e.id) ?? e))
       try {
-        await apply(spotAfter, geomAfter)
+        await apply(spotsAfter, elementsAfter)
       } catch {
         reload()
         return
       }
       undoStack.push({
         undo: async () => {
-          await apply(spotBefore, geomBefore)
+          await apply(spots, elements)
           reload()
         },
         redo: async () => {
-          await apply(spotAfter, geomAfter)
+          await apply(spotsAfter, elementsAfter)
           reload()
         },
       })
       reload()
     },
     [setSpots, setElements, undoStack, reload],
+  )
+
+  const moveSelection = useCallback(
+    async (spots: Spot[], elements: FloorElement[], dx: number, dy: number) => {
+      if ((dx === 0 && dy === 0) || spots.length + elements.length === 0) return
+      await transformSelection(
+        spots,
+        elements,
+        spots.map((s) => ({ ...s, posX: s.posX + dx, posY: s.posY + dy })),
+        elements.map((e) => ({ ...e, geometry: translateGeometry(e.geometry, dx, dy) })),
+      )
+    },
+    [transformSelection],
+  )
+
+  const rotateSelection = useCallback(
+    async (spots: Spot[], elements: FloorElement[], deg: number) => {
+      if (deg % 360 === 0 || !canRotate(spots, elements)) return
+      const center = rotationCenter(spots, elements)
+      await transformSelection(
+        spots,
+        elements,
+        spots.map((s) => rotateSpot(s, center, deg)),
+        elements.map((e) => rotateElement(e, center, deg)),
+      )
+    },
+    [transformSelection],
   )
 
   const deleteSelection = useCallback(
@@ -122,5 +154,5 @@ export function useSelectionActions({
     [floorId, undoStack, reload],
   )
 
-  return { moveSelection, deleteSelection }
+  return { moveSelection, rotateSelection, deleteSelection }
 }

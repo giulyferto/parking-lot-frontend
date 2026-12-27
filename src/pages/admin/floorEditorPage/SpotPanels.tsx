@@ -9,7 +9,7 @@ import { btn } from '../../../components/styles'
 import type { FloorElement, FloorElementKind, Spot, SpotStatus, VehicleType } from '../../../types'
 import type { UndoCommand } from '../useUndoStack'
 import { VEHICLE_LABELS, VEHICLE_TYPES } from './constants'
-import { GroupRow, Option, Row, Section, TextButton, UnitInput } from './inspector'
+import { GroupRow, Option, RotateRow, Row, Section, TextButton, UnitInput } from './inspector'
 import { compactField } from './styles'
 
 export function AddSpotForm({ onCreate }: { onCreate: (input: SpotInput) => Promise<void> }) {
@@ -98,12 +98,14 @@ export function SelectionPanel({
   elements,
   onClose,
   onSetStatus,
+  onRotate,
   onDelete,
 }: {
   spots: Spot[]
   elements: FloorElement[]
   onClose: () => void
   onSetStatus: (status: SpotStatus) => void
+  onRotate: (deg: number) => void
   onDelete: () => void
 }) {
   const anyOccupied = spots.some((s) => s.status === 'OCCUPIED')
@@ -141,8 +143,9 @@ export function SelectionPanel({
         </GroupRow>
       )}
 
+      <RotateRow onRotate={onRotate} />
       <p className="my-2 text-[13px] leading-snug text-slate-500">
-        Drag any of them on the plan to move them together.
+        On the plan, drag any of them to move them together, or the round handle to rotate.
       </p>
       <TextButton tone="danger" onClick={onDelete}>
         Delete {total} {total === 1 ? 'item' : 'items'}

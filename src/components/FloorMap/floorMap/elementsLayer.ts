@@ -77,6 +77,7 @@ export function renderElementsLayer(
         // Keep the raw offset; snapping it would swallow slow drags.
         node.__dx = dx
         node.__dy = dy
+        viewport.select('g.overlay g.rotator').attr('display', 'none')
         const [sx, sy] = snapped(d, dx, dy)
         if (node.__grouped) selection.preview(sx, sy)
         else {
@@ -92,6 +93,7 @@ export function renderElementsLayer(
         const node = this as DragNode
         const [dx, dy] = snapped(d, node.__dx ?? 0, node.__dy ?? 0)
         const grouped = node.__grouped
+        viewport.select('g.overlay g.rotator').attr('display', null)
         node.__dx = 0
         node.__dy = 0
         node.__grouped = false

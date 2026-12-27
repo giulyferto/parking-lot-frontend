@@ -5,7 +5,7 @@ import { minVertices } from '../../../components/FloorMap/geometry'
 import type { FloorPlanEditorBag } from '../../../components/FloorMap/useFloorPlanEditor'
 import type { FloorElement } from '../../../types'
 import { ColumnShapePicker } from './ColumnSetupPopover'
-import { GroupRow, RemoveButton, Row, Section, TextButton, UnitInput } from './inspector'
+import { GroupRow, RemoveButton, RotateRow, Row, Section, TextButton, UnitInput } from './inspector'
 import { LanePicker } from './StreetSetupPopover'
 import { compactField } from './styles'
 
@@ -16,9 +16,12 @@ const swatch =
 export function ElementEditor({
   editor,
   element,
+  onRotate,
 }: {
   editor: FloorPlanEditorBag
   element: FloorElement
+  /** Left out for elements that turning wouldn't change. */
+  onRotate?: (deg: number) => void
 }) {
   const { kind, style } = element
   const coords =
@@ -143,6 +146,8 @@ export function ElementEditor({
           className={swatch}
         />
       </Row>
+
+      {onRotate && <RotateRow onRotate={onRotate} />}
 
       <details className="group mt-1 text-sm">
         <summary className="flex min-h-9 cursor-pointer list-none items-center justify-between [&::-webkit-details-marker]:hidden rounded-md text-slate-600 focus-visible:outline-2 focus-visible:outline-blue-600">

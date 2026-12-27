@@ -1,5 +1,5 @@
 import * as d3 from 'd3'
-import type { FloorElement } from '../../../types'
+import type { FloorElement, Spot } from '../../../types'
 import {
   EDIT_HANDLE_FILL,
   EDIT_HANDLE_RADIUS_PX,
@@ -12,6 +12,7 @@ import { distance, formatMeters, insertVertex, setVertex, uprightTurn, type Poin
 import { renderElement } from '../floorElements'
 import { streetSetupStyle, streetSetupWidth } from '../floorPlanEditor/types'
 import type { FloorPlanEditorBag } from '../useFloorPlanEditor'
+import { rotationCenter, selectionBox, snapTurn } from '../rotation'
 import type { SpotRowToolBag } from '../useSpotRowTool'
 import { SPOT_SELECTED_STROKE } from '../spotColors'
 
@@ -21,7 +22,15 @@ function polyD(pts: Point[], close: boolean): string {
   return `M${h[0]},${h[1]}` + rest.map((p) => `L${p[0]},${p[1]}`).join('') + (close ? 'Z' : '')
 }
 
+export interface RotatorCtx {
+  spots: Spot[]
+  elements: FloorElement[]
+  onRotateEnd: (deg: number) => void
+}
+
 export interface DrawOverlayCtx {
+  /** The selection to offer a turning handle for, if it can be turned. */
+  rotator?: RotatorCtx | null
   editor?: FloorPlanEditorBag
   spotRowTool?: SpotRowToolBag
   cursor: Point | null
@@ -181,6 +190,8 @@ export function drawOverlay(
     }
   }
 
+  if (ctx.rotator && editor.tool === 'select') drawRotator(overlay, viewport, dragContainer, k, ctx, ctx.rotator)
+
   const sel = editor.selectedElement
   if (sel && editor.tool === 'select') {
     const coords = sel.geometry.type === 'Point' ? [sel.geometry.coordinates] : sel.geometry.coordinates
@@ -223,7 +234,7 @@ export function drawOverlay(
       })
       .on('drag', function (event, h) {
         vertexMoved = true
-        overlay.selectAll('circle.mv').attr('display', 'none')
+        overlay.selectAll('circle.mv, g.rotator').attr('display', 'none')
         const p = editor.snapVertex(sel, [event.x, event.y])
         d3.select(this).attr('cx', p[0]).attr('cy', p[1])
         renderLive(setVertex(sel.geometry, isPoint ? 0 : h.i, p))
@@ -250,6 +261,7 @@ export function drawOverlay(
         })
         .on('drag', function (event, h) {
           midMoved = true
+          overlay.select('g.rotator').attr('display', 'none')
           const p = editor.snapVertex(sel, [event.x, event.y])
           d3.select(this).attr('cx', p[0]).attr('cy', p[1])
           renderLive(insertVertex(sel.geometry, h.i, p))
@@ -462,4 +474,119 @@ export function drawOverlay(
       rowEnds.call(rowDrag)
     }
   }
+}
+
+/** The round handle above a selection: drag it around to turn the whole selection. */
+function drawRotator(
+  overlay: d3.Selection<SVGGElement, unknown, null, undefined>,
+  viewport: d3.Selection<SVGGElement, unknown, null, undefined>,
+  dragContainer: SVGGElement,
+  k: number,
+  { pxToMeters }: DrawOverlayCtx,
+  { spots, elements, onRotateEnd }: RotatorCtx,
+): void {
+  const box = selectionBox(spots, elements)
+  if (!box) return
+  const px = (n: number) => pxToMeters(n, k)
+  const center = rotationCenter(spots, elements)
+  const [cx, cy] = center
+  const home: Point = [cx, box.minY - px(30)]
+  // One bay sticks to round angles of its own; a group, to round turns.
+  const single = spots.length === 1 && elements.length === 0 ? spots[0] : null
+  const base = single?.rotation ?? 0
+
+  const g = overlay.append('g').attr('class', 'rotator')
+  const stem = g
+    .append('line')
+    .attr('x1', cx)
+    .attr('y1', box.minY)
+    .attr('x2', home[0])
+    .attr('y2', home[1])
+    .attr('stroke', RUBBER_BAND_STROKE)
+    .attr('stroke-width', 1.5)
+    .style('vector-effect', 'non-scaling-stroke')
+  const label = g
+    .append('text')
+    .attr('text-anchor', 'middle')
+    .attr('dominant-baseline', 'central')
+    .attr('font-family', MAP_FONT)
+    .attr('font-size', px(13))
+    .attr('font-weight', 700)
+    .attr('fill', RUBBER_BAND_STROKE)
+    .attr('stroke', 'rgba(255,255,255,0.95)')
+    .attr('stroke-width', px(3.5))
+    .style('paint-order', 'stroke')
+  const at = ([x, y]: Point) => `translate(${x},${y}) scale(${px(1)})`
+  const knob = g
+    .append('g')
+    .attr('class', 'rotator-knob')
+    .attr('transform', at(home))
+    .style('pointer-events', 'all')
+    .style('cursor', 'grab')
+  knob.append('title').text('Drag to rotate')
+  knob
+    .append('circle')
+    .attr('r', 10)
+    .attr('fill', '#fff')
+    .attr('stroke', RUBBER_BAND_STROKE)
+    .attr('stroke-width', 1.5)
+  knob
+    .append('path')
+    .attr('d', 'M4.2,-1.8 A4.6,4.6 0 1 0 4.4,1.4 M4.8,-5 L4.4,-1.6 L1,-2')
+    .attr('fill', 'none')
+    .attr('stroke', RUBBER_BAND_STROKE)
+    .attr('stroke-width', 1.5)
+    .attr('stroke-linecap', 'round')
+    .attr('stroke-linejoin', 'round')
+
+  const spotIds = new Set(spots.map((s) => s.id))
+  const elementIds = new Set(elements.map((e) => e.id))
+  const preview = (deg: number) => {
+    const turn = `rotate(${deg}, ${cx}, ${cy})`
+    viewport
+      .selectAll<SVGGElement, Spot>('g.spot')
+      .filter((s) => spotIds.has(s.id))
+      .attr('transform', (s) => `${turn} translate(${s.posX}, ${s.posY}) rotate(${s.rotation})`)
+    viewport
+      .selectAll<SVGGElement, FloorElement>('g.element')
+      .filter((e) => elementIds.has(e.id))
+      .attr('transform', deg === 0 ? null : turn)
+    overlay.selectAll('circle.sv').attr('transform', turn)
+  }
+
+  let deg = 0
+  const angleAt = (x: number, y: number) => (Math.atan2(y - cy, x - cx) * 180) / Math.PI
+  knob.call(
+    d3
+      .drag<SVGGElement, unknown>()
+      .container(dragContainer)
+      .on('start', (event) => {
+        event.sourceEvent.stopPropagation()
+        deg = 0
+      })
+      .on('drag', (event) => {
+        // The handle starts straight up from the center, at -90 degrees.
+        const raw = ((((angleAt(event.x, event.y) + 90) % 360) + 540) % 360) - 180
+        deg = snapTurn(raw, base)
+        preview(deg)
+        const p: Point = [event.x, event.y]
+        knob.attr('transform', at(p))
+        stem.attr('x1', cx).attr('y1', cy).attr('x2', p[0]).attr('y2', p[1])
+        const shown = single ? (((base + deg) % 360) + 360) % 360 : deg
+        label
+          .attr('x', p[0])
+          .attr('y', p[1] - px(20))
+          .text(`${!single && deg > 0 ? '+' : ''}${Math.round(shown * 10) / 10}°`)
+      })
+      .on('end', () => {
+        if (deg !== 0) {
+          onRotateEnd(deg)
+          return
+        }
+        preview(0)
+        knob.attr('transform', at(home))
+        stem.attr('x1', cx).attr('y1', box.minY).attr('x2', home[0]).attr('y2', home[1])
+        label.text('')
+      }),
+  )
 }

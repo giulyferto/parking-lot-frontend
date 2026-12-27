@@ -4,6 +4,7 @@ import type { FloorElement, Spot } from '../../types'
 import { FILL_GRID_PATTERN_ID, GRID_STROKE, gridStrokeOn, ZOOM_SCALE_EXTENT } from './floorElementStyles'
 import { bboxOfElement } from './floorElements'
 import { bboxOfSpots, unionBbox, type Bbox, type Point } from './geometry'
+import { canRotate } from './rotation'
 import type { FloorPlanEditorBag } from './useFloorPlanEditor'
 import type { SpotRowToolBag } from './useSpotRowTool'
 import { useSpaceHeld } from './useSpaceHeld'
@@ -39,6 +40,8 @@ interface FloorMapProps {
   onElementDragStart?: (element: FloorElement) => void
   /** Drag-end of a multi-selection (spots and/or elements), as one shared offset in meters. */
   onSelectionDragEnd?: (dx: number, dy: number) => void
+  /** The selection was turned by this many degrees with its handle. */
+  onSelectionRotateEnd?: (deg: number) => void
   onMarqueeSelect?: (spotIds: string[], elementIds: string[], additive: boolean) => void
   onCanvasClick?: () => void
   editor?: FloorPlanEditorBag
@@ -62,6 +65,7 @@ export function FloorMap({
   onElementClick,
   onElementDragStart,
   onSelectionDragEnd,
+  onSelectionRotateEnd,
   onMarqueeSelect,
   onCanvasClick,
   editor,
@@ -130,11 +134,20 @@ export function FloorMap({
     const chrome = svg.select<SVGGElement>('g.chrome')
 
     const redrawChrome = (k: number) => drawChrome(chrome, vb, viewToPx, showScaleBar, k)
+    const turnSpots = spots.filter((s) => selectedSpotIds?.has(s.id))
+    const turnElements = els.filter(
+      (e) => selectedElementIds?.has(e.id) || e.id === editor?.selectedElementId,
+    )
+    const rotator =
+      onSelectionRotateEnd && canRotate(turnSpots, turnElements)
+        ? { spots: turnSpots, elements: turnElements, onRotateEnd: onSelectionRotateEnd }
+        : null
     const redrawOverlay = (k: number) =>
       drawOverlay(overlay, viewport, dragContainer, k, {
         editor,
         spotRowTool,
         cursor: cursorRef.current,
+        rotator,
         boundary,
         viewToPx,
         pxToMeters,
@@ -247,6 +260,7 @@ export function FloorMap({
     onElementClick,
     onElementDragStart,
     onSelectionDragEnd,
+    onSelectionRotateEnd,
     onMarqueeSelect,
     onCanvasClick,
     editor,

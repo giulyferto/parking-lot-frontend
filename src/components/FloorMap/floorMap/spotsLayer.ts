@@ -95,6 +95,7 @@ export function renderSpotsLayer(
           if (!selectedSpotIds.has(d.id)) onSpotDragStart?.(d)
         }
       }
+      viewport.select('g.overlay g.rotator').attr('display', 'none')
       const [dx, dy] = moveOf(event, d)
       if (node.__grouped) {
         selection.preview(dx, dy)
@@ -109,6 +110,7 @@ export function renderSpotsLayer(
       node.__grouped = false
       node.__moved = false
       if (!moved) return
+      viewport.select('g.overlay g.rotator').attr('display', null)
       const [dx, dy] = moveOf(event, d)
       if (grouped) {
         selection.setDragging(false)

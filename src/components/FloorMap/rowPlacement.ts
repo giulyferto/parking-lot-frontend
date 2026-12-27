@@ -74,7 +74,7 @@ export function rowSurroundings(elements: FloorElement[], spots: Spot[]): RowSur
     } else if (el.kind === 'COLUMN' && g.type === 'Point') {
       const size = (el.style?.radiusM ?? COLUMN_DEFAULT_RADIUS_M) * 2
       const [posX, posY] = g.coordinates
-      obstacles.push(bayCorners({ posX, posY, width: size, height: size, rotation: 0 }))
+      obstacles.push(bayCorners({ posX, posY, width: size, height: size, rotation: el.style?.rotationDeg ?? 0 }))
     } else if (el.kind === 'STREET' && g.type === 'LineString') {
       const width = streetWidth(el)
       for (const [a, b] of segments(linePoints(el), false)) {

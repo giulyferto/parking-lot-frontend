@@ -167,3 +167,23 @@ export function RemoveButton({
     </button>
   )
 }
+
+export function RotateRow({ onRotate }: { onRotate: (deg: number) => void }) {
+  return (
+    <GroupRow label="Rotate">
+      <div className="flex gap-1.5">
+        {[-90, -15, 15, 90].map((deg) => (
+          <Option
+            key={deg}
+            pressed={false}
+            onClick={() => onRotate(deg)}
+            title={deg === 90 ? 'Shortcut: R' : deg === -90 ? 'Shortcut: Shift + R' : undefined}
+          >
+            {deg > 0 ? '+' : '−'}
+            {Math.abs(deg)}°
+          </Option>
+        ))}
+      </div>
+    </GroupRow>
+  )
+}
