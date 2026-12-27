@@ -5,8 +5,9 @@ import {
   EDIT_HANDLE_RADIUS_PX,
   RUBBER_BAND_STROKE,
   RULER_STROKE,
+  WALL_MAGNET_PX,
 } from '../floorElementStyles'
-import { distance, formatMeters, setVertex, type Point } from '../geometry'
+import { distance, formatMeters, setVertex, snapToGrid, type Point } from '../geometry'
 import { renderElement } from '../floorElements'
 import type { FloorPlanEditorBag } from '../useFloorPlanEditor'
 import type { SpotRowToolBag } from '../useSpotRowTool'
@@ -38,10 +39,11 @@ export function drawOverlay(
   const { editor, spotRowTool, cursor, boundary, viewToPx, pxToMeters } = ctx
   if (!editor) return
   const handleR = pxToMeters(EDIT_HANDLE_RADIUS_PX, k)
+  const magnetM = pxToMeters(WALL_MAGNET_PX, k)
   const d = editor.draft
 
   if (d?.mode === 'shape') {
-    const cur = cursor ? editor.snapDraftPoint(cursor) : null
+    const cur = cursor ? editor.snapDraftPoint(cursor, magnetM) : null
     const preview = cur ? [...d.vertices, cur] : d.vertices
     if (preview.length >= 2) {
       overlay
@@ -103,6 +105,26 @@ export function drawOverlay(
     }
   }
 
+  // Show what the wall tool is about to stick to, also before the first click:
+  // a filled square on a corner or wall end, a filled dot along a wall.
+  if (editor.tool === 'wall' && cursor) {
+    const { point, kind } = editor.snapWall(cursor, magnetM)
+    if (kind !== 'free') {
+      const r = handleR * 1.4
+      overlay
+        .append('rect')
+        .attr('x', point[0] - r)
+        .attr('y', point[1] - r)
+        .attr('width', r * 2)
+        .attr('height', r * 2)
+        .attr('rx', kind === 'edge' ? r : 0)
+        .attr('fill', RUBBER_BAND_STROKE)
+        .attr('stroke', '#fff')
+        .attr('stroke-width', 1.5)
+        .style('vector-effect', 'non-scaling-stroke')
+    }
+  }
+
   const sel = editor.selectedElement
   if (sel && editor.tool === 'select') {
     const coords = sel.geometry.type === 'Point' ? [sel.geometry.coordinates] : sel.geometry.coordinates
@@ -134,15 +156,24 @@ export function drawOverlay(
           interactive: true,
           boundary,
         })
+    let vertexMoved = false
     const vertexDrag = d3
       .drag<SVGCircleElement, { c: Point; i: number }>()
       .container(dragContainer)
-      .on('start', (event) => event.sourceEvent.stopPropagation())
-      .on('drag', function (event, h) {
-        d3.select(this).attr('cx', event.x).attr('cy', event.y)
-        renderLive(setVertex(sel.geometry, isPoint ? 0 : h.i, [event.x, event.y]))
+      .on('start', (event) => {
+        event.sourceEvent.stopPropagation()
+        vertexMoved = false
       })
-      .on('end', (event, h) => editor.endVertexDrag(sel.id, isPoint ? 0 : h.i, [event.x, event.y]))
+      .on('drag', function (event, h) {
+        vertexMoved = true
+        const p = editor.snapVertex(sel, [event.x, event.y])
+        d3.select(this).attr('cx', p[0]).attr('cy', p[1])
+        renderLive(setVertex(sel.geometry, isPoint ? 0 : h.i, p))
+      })
+      .on('end', (event, h) => {
+        // A plain click must not pull an off-grid vertex onto the grid.
+        if (vertexMoved) editor.endVertexDrag(sel.id, isPoint ? 0 : h.i, [event.x, event.y])
+      })
     handles.call(vertexDrag)
   }
 
@@ -268,7 +299,8 @@ export function drawOverlay(
         .container(dragContainer)
         .on('start', (event) => event.sourceEvent.stopPropagation())
         .on('drag', function (event) {
-          d3.select(this).attr('cx', event.x).attr('cy', event.y)
+          const p = snapToGrid([event.x, event.y], editor.gridStepM)
+          d3.select(this).attr('cx', p[0]).attr('cy', p[1])
         })
         .on('end', (event, i) => rt.moveBaselineEnd(i, [event.x, event.y]))
       rowEnds.call(rowDrag)

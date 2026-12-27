@@ -19,6 +19,29 @@ export function snapToGrid(p: Point, stepM: number): Point {
   return [Math.round(p[0] / stepM) * stepM, Math.round(p[1] / stepM) * stepM]
 }
 
+/** Adjusts a one-axis move so whichever edge (lo or hi) is nearer a grid line lands on it. */
+function snapAxis(delta: number, lo: number, hi: number, stepM: number): number {
+  const toGrid = (edge: number) => Math.round((edge + delta) / stepM) * stepM - edge
+  const byLo = toGrid(lo)
+  const byHi = toGrid(hi)
+  return Math.abs(byHi - delta) < Math.abs(byLo - delta) ? byHi : byLo
+}
+
+/**
+ * Adjusts a move of (dx, dy) so that `box` lands with its nearest vertical and
+ * nearest horizontal edge on the grid. Whatever is moved shares the adjusted
+ * offset, so shapes and spacing are preserved.
+ */
+export function snapBoxMove(box: Bbox, dx: number, dy: number, stepM: number): Point {
+  if (!stepM || stepM <= 0) return [dx, dy]
+  return [snapAxis(dx, box.minX, box.maxX, stepM), snapAxis(dy, box.minY, box.maxY, stepM)]
+}
+
+/** Same as `snapBoxMove`, for a single point. */
+export function snapMove([x, y]: Point, dx: number, dy: number, stepM: number): Point {
+  return snapBoxMove({ minX: x, minY: y, maxX: x, maxY: y }, dx, dy, stepM)
+}
+
 /** Total length of a polyline / polygon ring (ring is not auto-closed). */
 export function polylineLength(coords: Point[]): number {
   let total = 0
@@ -121,6 +144,11 @@ export function bboxOfSpots(spots: Spot[]): Bbox | null {
     maxY = Math.max(maxY, s.posY + halfH)
   }
   return { minX, minY, maxX, maxY }
+}
+
+/** First vertex (a column's center) - the point that snaps to the grid. */
+export function geometryAnchor(g: Geometry): Point {
+  return coordList(g)[0]
 }
 
 export function bboxOfSpot(s: Spot): Bbox {

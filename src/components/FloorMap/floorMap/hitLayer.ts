@@ -2,7 +2,7 @@ import * as d3 from 'd3'
 import type { MutableRefObject } from 'react'
 import type { FloorElement, Spot } from '../../../types'
 import { elementsInBox } from '../floorElements'
-import { RUBBER_BAND_STROKE, ZOOM_SCALE_EXTENT } from '../floorElementStyles'
+import { RUBBER_BAND_STROKE, WALL_MAGNET_PX, ZOOM_SCALE_EXTENT } from '../floorElementStyles'
 import { bboxesIntersect, bboxOfSpot, distance, type Bbox, type Point } from '../geometry'
 import type { FloorPlanEditorBag } from '../useFloorPlanEditor'
 import type { SpotRowToolBag } from '../useSpotRowTool'
@@ -62,14 +62,14 @@ export function bindHitLayer(
   const place = (event: MouseEvent) => {
     const [mx, my] = d3.pointer(event, viewportNode)
     if (rowActive && spotRowTool) spotRowTool.canvasClick([mx, my])
-    else activeEditor.canvasClick([mx, my])
+    else activeEditor.canvasClick([mx, my], pxToMeters(WALL_MAGNET_PX, d3.zoomTransform(svgEl).k || 1))
   }
   hit
     .style('cursor', placing ? 'crosshair' : 'default')
     .on('mousemove', (event: MouseEvent) => {
       const world = d3.pointer(event, viewportNode) as Point
       cursorRef.current = world
-      if (activeEditor.draft?.mode === 'shape') redrawOverlay(d3.zoomTransform(svgEl).k || 1)
+      if (activeEditor.draft?.mode === 'shape' || activeEditor.tool === 'wall') redrawOverlay(d3.zoomTransform(svgEl).k || 1)
       if (rowActive && spotRowTool?.baseline) {
         spotRowTool.handlePointerMove(world)
         redrawOverlay(d3.zoomTransform(svgEl).k || 1)
@@ -84,6 +84,9 @@ export function bindHitLayer(
     hit.on('.drag', null).on('click', null).on('mousedown', (event: MouseEvent) => {
       if (event.button !== 0) return
       event.preventDefault()
+      // preventDefault keeps focus in a panel field, which would then swallow
+      // the drawing shortcuts (Enter, Esc, Backspace).
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
       place(event)
     })
   } else if (onMarqueeSelect) {

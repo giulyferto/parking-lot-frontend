@@ -38,17 +38,21 @@ export function useElementEditing(args: UseElementEditingArgs) {
     [elements, onUpdate],
   )
 
+  const snapVertex = useCallback(
+    (el: FloorElement, worldRaw: Point): Point =>
+      el.kind === 'ENTRANCE' && boundaryRing
+        ? closestPointOnPath(worldRaw, boundaryRing, true).point
+        : snap(worldRaw),
+    [snap, boundaryRing],
+  )
+
   const endVertexDrag = useCallback(
     (id: string, vertexIndex: number, worldRaw: Point) => {
       const el = elements.find((e) => e.id === id)
       if (!el) return
-      const landed =
-        el.kind === 'ENTRANCE' && boundaryRing
-          ? closestPointOnPath(worldRaw, boundaryRing, true).point
-          : snap(worldRaw)
-      onUpdate(id, { geometry: setVertex(el.geometry, vertexIndex, landed) })
+      onUpdate(id, { geometry: setVertex(el.geometry, vertexIndex, snapVertex(el, worldRaw)) })
     },
-    [elements, onUpdate, snap, boundaryRing],
+    [elements, onUpdate, snapVertex],
   )
 
   const removeVertex = useCallback(
@@ -86,6 +90,7 @@ export function useElementEditing(args: UseElementEditingArgs) {
   return {
     selectElement,
     endElementDrag,
+    snapVertex,
     endVertexDrag,
     removeVertex,
     updateSelectedStyle,

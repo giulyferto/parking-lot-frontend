@@ -27,6 +27,7 @@ export function useFloorPlanEditor(opts: UseFloorPlanEditorOptions): FloorPlanEd
   const [tool, setToolState] = useState<EditorTool>('select')
   const [draft, setDraft] = useState<DraftState | null>(null)
   const [selectedElementId, setSelectedElementId] = useState<string | null>(null)
+  const [strokePreview, setStrokePreview] = useState(false)
   const [columnSetup, setColumnSetupState] = useState<ColumnSetup>({
     shape: 'circle',
     sizeM: COLUMN_DEFAULT_RADIUS_M * 2,
@@ -55,7 +56,7 @@ export function useFloorPlanEditor(opts: UseFloorPlanEditorOptions): FloorPlanEd
     setSelectedElementId(null)
   }, [])
 
-  const { snap, snapDraftPoint, canvasClick, canvasDblClick, commitShape } = useDrawingTool({
+  const { snap, snapDraftPoint, snapWall, canvasClick, canvasDblClick, commitShape } = useDrawingTool({
     tool,
     setToolState,
     draft,
@@ -79,6 +80,7 @@ export function useFloorPlanEditor(opts: UseFloorPlanEditorOptions): FloorPlanEd
   const {
     selectElement,
     endElementDrag,
+    snapVertex,
     endVertexDrag,
     removeVertex,
     updateSelectedStyle,
@@ -117,16 +119,20 @@ export function useFloorPlanEditor(opts: UseFloorPlanEditorOptions): FloorPlanEd
       draft,
       selectedElementId,
       selectedElement,
+      strokePreview,
+      setStrokePreview,
       rulerLengthM,
       columnSetup,
       setColumnSetup,
       snapEnabled,
       gridStepM,
       snapDraftPoint,
+      snapWall,
       canvasClick,
       canvasDblClick,
       selectElement,
       endElementDrag,
+      snapVertex,
       endVertexDrag,
       moveRulerEnd,
       commitCalibration,
@@ -142,16 +148,20 @@ export function useFloorPlanEditor(opts: UseFloorPlanEditorOptions): FloorPlanEd
       draft,
       selectedElementId,
       selectedElement,
+      strokePreview,
+      setStrokePreview,
       rulerLengthM,
       columnSetup,
       setColumnSetup,
       snapEnabled,
       gridStepM,
       snapDraftPoint,
+      snapWall,
       canvasClick,
       canvasDblClick,
       selectElement,
       endElementDrag,
+      snapVertex,
       endVertexDrag,
       moveRulerEnd,
       commitCalibration,

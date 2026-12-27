@@ -1,9 +1,10 @@
-import { useCallback, type Dispatch, type SetStateAction } from 'react'
+import { useCallback, useMemo, type Dispatch, type SetStateAction } from 'react'
 import type { FloorElement, Geometry } from '../../../types'
 import type { FloorElementInput } from '../../../api/floorElements'
 import { closestPointOnPath, distance, snapToGrid, type Point } from '../geometry'
 import { elementHitTest } from '../floorElements'
 import { COLUMN_DEFAULT_RADIUS_M } from '../floorElementStyles'
+import { snapWallPoint, wallOutcome, type WallSnap } from './wallSnap'
 import {
   TOOL_SHAPE,
   LENGTH_SNAP_M,
@@ -46,8 +47,31 @@ export function useDrawingTool(args: UseDrawingToolArgs) {
     [snapEnabled, gridStepM],
   )
 
+  const lastWall = draft?.mode === 'shape' ? draft.lastWall : undefined
+  const wallSources = useMemo(
+    () =>
+      lastWall
+        ? [
+            ...elements,
+            { kind: 'WALL' as const, geometry: { type: 'LineString' as const, coordinates: lastWall } },
+          ]
+        : elements,
+    [elements, lastWall],
+  )
+
+  const snapWall = useCallback(
+    (worldRaw: Point, magnetM: number): WallSnap =>
+      snapWallPoint(worldRaw, wallSources, {
+        anchor: draft?.mode === 'shape' ? (draft.vertices[draft.vertices.length - 1] ?? null) : null,
+        tolM: magnetM,
+        gridStepM: snapEnabled ? gridStepM : 0,
+      }),
+    [wallSources, draft, snapEnabled, gridStepM],
+  )
+
   const snapDraftPoint = useCallback(
-    (worldRaw: Point): Point => {
+    (worldRaw: Point, magnetM: number): Point => {
+      if (tool === 'wall') return snapWall(worldRaw, magnetM).point
       if (tool === 'entrance') {
         return boundaryRing ? closestPointOnPath(worldRaw, boundaryRing, true).point : worldRaw
       }
@@ -65,7 +89,7 @@ export function useDrawingTool(args: UseDrawingToolArgs) {
       const scale = snapped / len
       return [anchor[0] + dx * scale, anchor[1] + dy * scale]
     },
-    [tool, boundaryRing, snapEnabled, gridStepM, draft],
+    [tool, snapWall, boundaryRing, snapEnabled, gridStepM, draft],
   )
 
   const commitShape = useCallback(
@@ -84,7 +108,7 @@ export function useDrawingTool(args: UseDrawingToolArgs) {
   )
 
   const canvasClick = useCallback(
-    (worldRaw: Point) => {
+    (worldRaw: Point, magnetM: number) => {
       const world = snap(worldRaw)
       if (tool === 'select') {
         const tol = gridStepM > 0 ? gridStepM / 2 : 0.5
@@ -117,8 +141,10 @@ export function useDrawingTool(args: UseDrawingToolArgs) {
         return
       }
       const existing = draft?.mode === 'shape' ? draft.vertices : []
-      const pt = snapDraftPoint(worldRaw)
-      const eps = Math.max(gridStepM * 0.5, 0.25)
+      const pt = snapDraftPoint(worldRaw, magnetM)
+      // Walls only need to ignore a double-click's second press; a coarser
+      // limit would refuse short walls the magnet makes easy to draw.
+      const eps = tool === 'wall' ? magnetM * 0.4 : Math.max(gridStepM * 0.5, 0.25)
       const last = existing[existing.length - 1]
       if (last && distance(pt, last) < eps) return
       if (shape.geomType === 'Polygon' && existing.length >= 3 && distance(pt, existing[0]) < eps) {
@@ -134,8 +160,16 @@ export function useDrawingTool(args: UseDrawingToolArgs) {
         return
       }
       if (tool === 'wall' && vertices.length === 2) {
+        const outcome = wallOutcome(vertices[0], pt, wallSources)
+        if (outcome === 'duplicate') return
         onCreate({ kind: 'WALL', geometry: { type: 'LineString', coordinates: vertices } })
-        setDraft({ mode: 'shape', ...shape, vertices: [pt] })
+        if (outcome === 'closes') {
+          // The walls now form a closed loop - finish, as closing the boundary does.
+          setDraft(null)
+          setToolState('select')
+          return
+        }
+        setDraft({ mode: 'shape', ...shape, vertices: [pt], lastWall: [vertices[0], pt] })
         return
       }
       setDraft({ mode: 'shape', ...shape, vertices })
@@ -146,6 +180,7 @@ export function useDrawingTool(args: UseDrawingToolArgs) {
       snapDraftPoint,
       gridStepM,
       elements,
+      wallSources,
       draft,
       boundaryRing,
       columnSetup,
@@ -161,5 +196,5 @@ export function useDrawingTool(args: UseDrawingToolArgs) {
     else commitShape(draft)
   }, [tool, setDraft, commitShape, draft])
 
-  return { snap, snapDraftPoint, canvasClick, canvasDblClick, commitShape }
+  return { snap, snapDraftPoint, snapWall, canvasClick, canvasDblClick, commitShape }
 }

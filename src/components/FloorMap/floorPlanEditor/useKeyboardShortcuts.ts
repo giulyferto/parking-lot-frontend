@@ -1,6 +1,14 @@
 import { useEffect, type Dispatch, type SetStateAction } from 'react'
 import type { DraftState, EditorTool } from './types'
 
+const NON_TEXT_INPUTS = ['checkbox', 'radio', 'color', 'range', 'button', 'submit']
+
+/** True when keystrokes belong to a field being typed in, not to the canvas. */
+export function isTyping(target: EventTarget | null): boolean {
+  if (target instanceof HTMLInputElement) return !NON_TEXT_INPUTS.includes(target.type)
+  return target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement
+}
+
 export interface UseKeyboardShortcutsArgs {
   tool: EditorTool
   selectedElementId: string | null
@@ -17,6 +25,7 @@ export function useKeyboardShortcuts(args: UseKeyboardShortcutsArgs) {
   useEffect(() => {
     if (tool === 'select' && !selectedElementId && !draft) return
     function onKeyDown(e: KeyboardEvent) {
+      if (isTyping(e.target)) return
       if (e.key === 'Escape') {
         setDraft(null)
         setSelectedElementId(null)

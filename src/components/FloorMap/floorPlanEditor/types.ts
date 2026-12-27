@@ -1,6 +1,7 @@
 import type { ColumnShape, FloorElement, FloorElementKind, FloorElementStyle } from '../../../types'
 import type { FloorElementInput, FloorElementPatch } from '../../../api/floorElements'
 import type { Point } from '../geometry'
+import type { WallSnap } from './wallSnap'
 
 export type EditorTool =
   | 'select'
@@ -38,7 +39,14 @@ export interface ColumnSetup {
 }
 
 export type DraftState =
-  | { mode: 'shape'; kind: FloorElementKind; geomType: 'Polygon' | 'LineString'; vertices: Point[] }
+  | {
+      mode: 'shape'
+      kind: FloorElementKind
+      geomType: 'Polygon' | 'LineString'
+      vertices: Point[]
+      /** Wall tool only: the wall just placed, which `elements` may not include until it reloads. */
+      lastWall?: [Point, Point]
+    }
   | { mode: 'ruler'; points: [Point, Point] }
 
 export interface UseFloorPlanEditorOptions {
@@ -57,6 +65,9 @@ export interface FloorPlanEditorBag {
   draft: DraftState | null
   selectedElementId: string | null
   selectedElement: FloorElement | null
+  /** True while the selected element's stroke color is being picked. */
+  strokePreview: boolean
+  setStrokePreview: (on: boolean) => void
   rulerLengthM: number | null
   columnSetup: ColumnSetup
   setColumnSetup: (patch: Partial<ColumnSetup>) => void
@@ -67,13 +78,17 @@ export interface FloorPlanEditorBag {
    * otherwise the pending segment's length snapped to `LENGTH_SNAP_M` so exact
    * measurements are reachable at any zoom. Used for the live draw preview.
    */
-  snapDraftPoint: (worldRaw: Point) => Point
+  snapDraftPoint: (worldRaw: Point, magnetM: number) => Point
+  /** The wall tool's landing point and what it stuck to; `magnetM` is its reach in meters. */
+  snapWall: (worldRaw: Point, magnetM: number) => WallSnap
   /** Pointer -> world (meters) from FloorMap's hit rect. */
-  canvasClick: (world: Point) => void
+  canvasClick: (world: Point, magnetM: number) => void
   canvasDblClick: () => void
   selectElement: (id: string | null) => void
   /** Commit a whole-element move (drag end). */
   endElementDrag: (id: string, dx: number, dy: number) => void
+  /** Where a dragged vertex lands: on the wall for entrances, else grid-snapped when snap is on. */
+  snapVertex: (el: FloorElement, worldRaw: Point) => Point
   /** Commit a single-vertex move (drag end). */
   endVertexDrag: (id: string, vertexIndex: number, world: Point) => void
   /** Commit a ruler endpoint move (drag end). */

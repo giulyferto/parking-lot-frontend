@@ -1,12 +1,15 @@
 import * as d3 from 'd3'
 import type { Spot } from '../../../types'
 import { SPOT_COLORS, SPOT_LABEL_COLOR, SPOT_SELECTED_STROKE, SPOT_STROKE } from '../spotColors'
+import { bboxOfSpots, snapBoxMove, type Point } from '../geometry'
 import type { SelectionDrag } from './selection'
 
 export interface SpotsLayerCtx {
   selection: SelectionDrag
   selectMode: boolean
   labelFont: number
+  /** Grid step in meters that drags snap to; 0 = off. */
+  snapStepM: number
   onSpotClick?: (spot: Spot, event: MouseEvent) => void
   onSpotDragEnd?: (spot: Spot, posX: number, posY: number) => void
 }
@@ -19,7 +22,7 @@ export function renderSpotsLayer(
   spots: Spot[],
   ctx: SpotsLayerCtx,
 ): void {
-  const { selection, selectMode, labelFont, onSpotClick, onSpotDragEnd } = ctx
+  const { selection, selectMode, labelFont, snapStepM, onSpotClick, onSpotDragEnd } = ctx
   const selectedSpotIds = selection.spotIds
 
   const groups = viewport
@@ -62,6 +65,13 @@ export function renderSpotsLayer(
 
   const merged = entered.merge(groups)
 
+  const moveOf = (event: { x: number; y: number }, d: Spot): Point => {
+    const dx = event.x - d.posX
+    const dy = event.y - d.posY
+    const box = bboxOfSpots([d])
+    return box ? snapBoxMove(box, dx, dy, snapStepM) : [dx, dy]
+  }
+
   const drag = d3
     .drag<SVGGElement, Spot>()
     .container(dragContainer)
@@ -79,10 +89,11 @@ export function renderSpotsLayer(
         if (node.__grouped) selection.setDragging(true)
         else d3.select(this).raise().classed('is-dragging', true)
       }
+      const [dx, dy] = moveOf(event, d)
       if (node.__grouped) {
-        selection.preview(event.x - d.posX, event.y - d.posY)
+        selection.preview(dx, dy)
       } else {
-        d3.select(this).attr('transform', `translate(${event.x}, ${event.y}) rotate(${d.rotation})`)
+        d3.select(this).attr('transform', `translate(${d.posX + dx}, ${d.posY + dy}) rotate(${d.rotation})`)
       }
     })
     .on('end', function (event, d) {
@@ -92,12 +103,13 @@ export function renderSpotsLayer(
       node.__grouped = false
       node.__moved = false
       if (!moved) return
+      const [dx, dy] = moveOf(event, d)
       if (grouped) {
         selection.setDragging(false)
-        selection.commit?.(event.x - d.posX, event.y - d.posY)
+        selection.commit?.(dx, dy)
       } else {
         d3.select(this).classed('is-dragging', false)
-        onSpotDragEnd?.(d, event.x, event.y)
+        if (dx !== 0 || dy !== 0) onSpotDragEnd?.(d, d.posX + dx, d.posY + dy)
       }
     })
 

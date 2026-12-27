@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { COLUMN_DEFAULT_RADIUS_M, ELEMENT_LABELS } from '../../../components/FloorMap/floorElementStyles'
 import { geometrySummary, minVertices } from '../../../components/FloorMap/geometry'
 import type { FloorPlanEditorBag } from '../../../components/FloorMap/useFloorPlanEditor'
@@ -171,6 +171,10 @@ function SelectedElementEditor({
   const isLane = element.kind === 'DRIVE_LANE' || element.kind === 'STREET'
   const isBoundary = element.kind === 'BOUNDARY'
 
+  // Closing the panel with the picker still focused doesn't fire its blur.
+  const { setStrokePreview } = editor
+  useEffect(() => () => setStrokePreview(false), [setStrokePreview])
+
   return (
     <div className="rounded-lg border border-slate-200 p-3">
       <div className="mb-2 flex items-center justify-between">
@@ -203,7 +207,16 @@ function SelectedElementEditor({
           <input
             type="color"
             value={hexOr(element.style?.stroke, '#0f172a')}
-            onChange={(e) => editor.updateSelectedStyle({ stroke: e.target.value })}
+            onClick={(e) => {
+              // Safari doesn't focus color inputs on click, and blur ends the preview.
+              e.currentTarget.focus()
+              setStrokePreview(true)
+            }}
+            onChange={(e) => {
+              setStrokePreview(true)
+              editor.updateSelectedStyle({ stroke: e.target.value })
+            }}
+            onBlur={() => setStrokePreview(false)}
             className="h-8 w-12 rounded border border-slate-200"
           />
         </label>

@@ -1,10 +1,11 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import * as d3 from 'd3'
 import type { FloorElement, Spot } from '../../types'
-import { GRID_STROKE, ZOOM_SCALE_EXTENT } from './floorElementStyles'
+import { FILL_GRID_PATTERN_ID, GRID_STROKE, gridStrokeOn, ZOOM_SCALE_EXTENT } from './floorElementStyles'
 import { bboxOfGeometry, bboxOfSpots, unionBbox, type Bbox, type Point } from './geometry'
 import type { FloorPlanEditorBag } from './useFloorPlanEditor'
 import type { SpotRowToolBag } from './useSpotRowTool'
+import { useSpaceHeld } from './useSpaceHeld'
 import { drawChrome } from './floorMap/chrome'
 import { drawOverlay } from './floorMap/overlay'
 import { renderElementsLayer } from './floorMap/elementsLayer'
@@ -26,6 +27,8 @@ interface FloorMapProps {
   showGrid?: boolean
   gridStepM?: number
   fitToken?: number
+  /** Dragging anywhere moves the map instead of using the current tool. */
+  panMode?: boolean
   onSpotClick?: (spot: Spot, event: MouseEvent) => void
   onSpotDragEnd?: (spot: Spot, posX: number, posY: number) => void
   onElementClick?: (element: FloorElement, event: MouseEvent) => void
@@ -47,6 +50,7 @@ export function FloorMap({
   showGrid,
   gridStepM,
   fitToken,
+  panMode,
   onSpotClick,
   onSpotDragEnd,
   onElementClick,
@@ -62,6 +66,15 @@ export function FloorMap({
   const cursorRef = useRef<Point | null>(null)
   const lastFitRef = useRef<number | undefined>(undefined)
   const wasDraftingRef = useRef(false)
+
+  // While panning, a transparent sheet covers the map so drags reach the
+  // svg's zoom behavior instead of the bays, elements or drawing tool.
+  const spaceHeld = useSpaceHeld(svgRef, !!editor)
+  const panning = !!panMode || spaceHeld
+  const panningRef = useRef(panning)
+  useLayoutEffect(() => {
+    panningRef.current = panning
+  }, [panning])
 
   useEffect(() => {
     const svgEl = svgRef.current
@@ -128,6 +141,7 @@ export function FloorMap({
       .filter((event: Event) => {
         if (event.type === 'wheel') return true
         if (event.type === 'dblclick') return false
+        if (panningRef.current || (event as MouseEvent).button === 1) return true
         return !editor || editor.tool === 'select'
       })
       .on('zoom', (event) => {
@@ -153,6 +167,12 @@ export function FloorMap({
     const gpad = Math.max(vb.w, vb.h)
     svg.select('#meter-grid').attr('width', step).attr('height', step)
     svg.select('#meter-grid path.grid-cell').attr('d', `M${step},0 L0,0 L0,${step}`)
+    svg.select(`#${FILL_GRID_PATTERN_ID}`).attr('width', step).attr('height', step)
+    svg
+      .select(`#${FILL_GRID_PATTERN_ID} path.grid-cell`)
+      .attr('d', `M${step},0 L0,0 L0,${step}`)
+      .attr('stroke', gridStrokeOn(boundary?.style?.fill))
+      .attr('display', showGrid ? null : 'none')
     svg
       .select('rect.grid-fill')
       .attr('x', vb.x - gpad)
@@ -160,6 +180,13 @@ export function FloorMap({
       .attr('width', vb.w + gpad * 2)
       .attr('height', vb.h + gpad * 2)
       .attr('display', showGrid ? null : 'none')
+
+    svg
+      .select('rect.pan-sheet')
+      .attr('x', vb.x - gpad * 10)
+      .attr('y', vb.y - gpad * 10)
+      .attr('width', vb.w + gpad * 20)
+      .attr('height', vb.h + gpad * 20)
 
     const selection = createSelectionDrag(viewport, selectedSpotIds, selectedElementIds, onSelectionDragEnd)
 
@@ -189,6 +216,7 @@ export function FloorMap({
       selection,
       selectMode,
       labelFont: 11 / (viewToPx * k0),
+      snapStepM: editor?.gridStepM ?? 0,
       onSpotClick,
       onSpotDragEnd,
     })
@@ -230,6 +258,16 @@ export function FloorMap({
             vectorEffect="non-scaling-stroke"
           />
         </pattern>
+        <pattern id={FILL_GRID_PATTERN_ID} patternUnits="userSpaceOnUse" width={5} height={5}>
+          <path
+            className="grid-cell"
+            d="M5,0 L0,0 L0,5"
+            fill="none"
+            strokeWidth={1}
+            vectorEffect="non-scaling-stroke"
+            display="none"
+          />
+        </pattern>
       </defs>
       <g className="viewport">
         <rect className="grid-fill" fill="url(#meter-grid)" display="none" />
@@ -239,6 +277,11 @@ export function FloorMap({
         <g className="overlay" style={{ pointerEvents: 'none' }} />
       </g>
       <g className="chrome" style={{ pointerEvents: 'none' }} />
+      <rect
+        className="pan-sheet cursor-grab active:cursor-grabbing"
+        fill="transparent"
+        display={panning ? undefined : 'none'}
+      />
     </svg>
   )
 }

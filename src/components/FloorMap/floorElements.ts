@@ -15,6 +15,7 @@ import {
   ELEMENT_COLORS,
   ELEMENT_DASH,
   ELEMENT_STROKE_WIDTH,
+  FILL_GRID_PATTERN_ID,
   LANE_DEFAULT_WIDTH_M,
   STREET_DEFAULT_WIDTH_M,
 } from './floorElementStyles'
@@ -23,6 +24,8 @@ export interface RenderContext {
   /** CSS px per meter at the current viewBox + zoom - for text sizing. */
   effectivePxPerMeter: number
   selectedId?: string | null
+  /** Show `selectedId` in its own stroke color instead of the selection blue. */
+  strokePreview?: boolean
   /** Elements in the marquee / shift-click multi-selection - highlighted, no edit handles. */
   selectedIds?: ReadonlySet<string>
   interactive: boolean
@@ -62,7 +65,11 @@ export function renderElement(
     const strokeWidth = el.style?.strokeWidth ?? ELEMENT_STROKE_WIDTH[el.kind]
     const dash = el.style?.strokeDasharray ?? ELEMENT_DASH[el.kind] ?? null
     const selected = ctx.selectedId === el.id || !!ctx.selectedIds?.has(el.id)
-    const stroke = selected ? EDIT_HANDLE_FILL : el.style?.stroke ?? colors.stroke
+    // Selection is marked by recoloring, except while the edited element's stroke
+    // color is being picked - then its own color shows so the change is visible.
+    const recolored = selected && !(ctx.strokePreview && ctx.selectedId === el.id)
+    const ownStroke = el.style?.stroke ?? colors.stroke
+    const stroke = recolored ? EDIT_HANDLE_FILL : ownStroke
     const fill = el.style?.fill ?? colors.fill
     const opacity = el.style?.opacity ?? 1
     const geom = el.geometry
@@ -82,19 +89,24 @@ export function renderElement(
         // A crisp non-scaling centreline keeps the wall readable when zoomed out
         // far enough that the band collapses below a pixel.
         const wallM = el.style?.widthM ?? BOUNDARY_WALL_THICKNESS_M
-        const wall = selected ? EDIT_HANDLE_FILL : el.style?.stroke ?? colors.stroke
         if (fill !== 'none') {
           addPath(ringD, { fill, 'fill-opacity': opacity, stroke: 'none' })
+          // The fill hides the canvas grid, so repeat it on top. FloorMap blanks
+          // this pattern while the grid is off.
+          addPath(ringD, { fill: `url(#${FILL_GRID_PATTERN_ID})`, stroke: 'none' }).style(
+            'pointer-events',
+            'none',
+          )
         }
         addPath(ringD, {
           fill: 'none',
-          stroke: wall,
+          stroke,
           'stroke-width': wallM,
           'stroke-linejoin': 'miter',
           'stroke-miterlimit': 4,
           'stroke-opacity': opacity,
         }).style('vector-effect', null)
-        addPath(ringD, { fill: 'none', stroke: wall, 'stroke-width': selected ? 2 : 1 })
+        addPath(ringD, { fill: 'none', stroke, 'stroke-width': selected ? 2 : 1 })
 
         // Keep the wall lengths on screen after the ring is closed, not just
         // while drawing: one dimension (m) per edge, sat just outside the wall.
@@ -142,7 +154,7 @@ export function renderElement(
         // Edge band behind, fill band in front - a cheap outlined-lane look.
         addPath(pathDForGeometry(geom, false), {
           fill: 'none',
-          stroke: selected ? EDIT_HANDLE_FILL : colors.stroke,
+          stroke,
           'stroke-width': w + 0.6,
           'stroke-linecap': 'round',
           'stroke-linejoin': 'round',
@@ -237,7 +249,7 @@ export function renderElement(
           .attr('font-family', '"IBM Plex Mono", ui-monospace, monospace')
           .attr('font-size', fontM)
           .attr('font-weight', 600)
-          .attr('fill', selected ? EDIT_HANDLE_FILL : fill)
+          .attr('fill', recolored ? EDIT_HANDLE_FILL : fill)
           .attr('stroke', colors.stroke)
           .attr('stroke-width', fontM * 0.22)
           .style('paint-order', 'stroke')

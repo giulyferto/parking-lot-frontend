@@ -186,3 +186,33 @@ export function SelectHandle({
     </button>
   )
 }
+
+export function PanHandle({ active, onClick }: { active: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title="Move the map (or hold Space and drag)"
+      aria-label="Move the map"
+      aria-pressed={active}
+      className={`absolute left-3 top-14 z-10 flex h-9 w-9 items-center justify-center rounded-lg border shadow-sm transition-colors ${
+        active
+          ? 'border-blue-300 bg-blue-50 text-blue-700'
+          : 'border-slate-200 bg-white/95 text-slate-600 hover:bg-slate-50'
+      }`}
+    >
+      <svg
+        viewBox="0 0 24 24"
+        className="h-4 w-4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3" />
+      </svg>
+    </button>
+  )
+}

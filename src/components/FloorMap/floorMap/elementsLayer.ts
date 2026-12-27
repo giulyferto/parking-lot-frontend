@@ -1,6 +1,7 @@
 import * as d3 from 'd3'
 import type { FloorElement } from '../../../types'
 import { renderElement } from '../floorElements'
+import { geometryAnchor, snapMove, type Point } from '../geometry'
 import type { FloorPlanEditorBag } from '../useFloorPlanEditor'
 import type { SelectionDrag } from './selection'
 
@@ -34,6 +35,7 @@ export function renderElementsLayer(
   renderElement(elMerged, {
     effectivePxPerMeter,
     selectedId: editor?.selectedElementId,
+    strokePreview: editor?.strokePreview,
     selectedIds: selection.elementIds,
     interactive: !!editor,
     boundary,
@@ -44,6 +46,11 @@ export function renderElementsLayer(
       if (onElementClick) onElementClick(d, event)
       else editor.selectElement(d.id)
     })
+    // Entrances sit on the boundary wall, not on the grid, so they move freely.
+    const snapped = (d: FloorElement, dx: number, dy: number): Point =>
+      d.kind === 'ENTRANCE' || (dx === 0 && dy === 0)
+        ? [dx, dy]
+        : snapMove(geometryAnchor(d.geometry), dx, dy, editor.gridStepM)
     const bodyDrag = d3
       .drag<SVGGElement, FloorElement>()
       .container(dragContainer)
@@ -55,19 +62,20 @@ export function renderElementsLayer(
         node.__grouped = selection.isGroupMember(d.id)
         if (node.__grouped) selection.setDragging(true)
       })
-      .on('drag', function (event) {
+      .on('drag', function (event, d) {
         const node = this as DragNode
         const dx = (node.__dx ?? 0) + event.dx
         const dy = (node.__dy ?? 0) + event.dy
+        // Keep the raw offset; snapping it would swallow slow drags.
         node.__dx = dx
         node.__dy = dy
-        if (node.__grouped) selection.preview(dx, dy)
-        else d3.select(this).attr('transform', `translate(${dx},${dy})`)
+        const [sx, sy] = snapped(d, dx, dy)
+        if (node.__grouped) selection.preview(sx, sy)
+        else d3.select(this).attr('transform', `translate(${sx},${sy})`)
       })
       .on('end', function (_event, d) {
         const node = this as DragNode
-        const dx = node.__dx ?? 0
-        const dy = node.__dy ?? 0
+        const [dx, dy] = snapped(d, node.__dx ?? 0, node.__dy ?? 0)
         const grouped = node.__grouped
         node.__dx = 0
         node.__dy = 0

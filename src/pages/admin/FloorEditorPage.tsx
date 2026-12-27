@@ -9,7 +9,7 @@ import { useSpotRowTool } from '../../components/FloorMap/useSpotRowTool'
 import { useUndoStack } from './useUndoStack'
 import { AddSpotForm, SelectionPanel, SpotEditor } from './floorEditorPage/SpotPanels'
 import { PlanScalePanel } from './floorEditorPage/PlanScalePanel'
-import { SelectHandle, ToolHint, ToolStrip } from './floorEditorPage/Toolbar'
+import { PanHandle, SelectHandle, ToolHint, ToolStrip } from './floorEditorPage/Toolbar'
 import { SpotRowPanel } from './floorEditorPage/SpotRowPanel'
 import { useFloorElementActions } from './floorEditorPage/useFloorElementActions'
 import { useSelectionActions } from './floorEditorPage/useSelectionActions'
@@ -39,6 +39,7 @@ export function FloorEditorPage() {
   const [showScaleBar, setShowScaleBar] = useState(true)
   const [fitToken, setFitToken] = useState(0)
   const [setupOpen, setSetupOpen] = useState(false)
+  const [panMode, setPanMode] = useState(false)
 
   const reload = useCallback(() => {
     if (!floorId) return
@@ -170,6 +171,7 @@ export function FloorEditorPage() {
       editor.setTool(t)
       if (t !== 'select') clearSelection()
       setSetupOpen(false)
+      setPanMode(false)
     },
     [editor, clearSelection],
   )
@@ -276,6 +278,7 @@ export function FloorEditorPage() {
                   showScaleBar={showScaleBar}
                   gridStepM={gridStepM}
                   fitToken={fitToken}
+                  panMode={panMode}
                   editor={editor}
                   spotRowTool={spotRow}
                   onSpotClick={handleSpotClick}
@@ -286,10 +289,11 @@ export function FloorEditorPage() {
                   onCanvasClick={clearSelection}
                 />
                 <SelectHandle
-                  active={editor.tool === 'select'}
-                  editing={editor.tool === 'select' && editor.selectedElementId != null}
+                  active={editor.tool === 'select' && !panMode}
+                  editing={editor.tool === 'select' && !panMode && editor.selectedElementId != null}
                   onClick={() => setTool('select')}
                 />
+                <PanHandle active={panMode} onClick={() => setPanMode((on) => !on)} />
               </>
             )}
             <ToolHint tool={editor.tool} />

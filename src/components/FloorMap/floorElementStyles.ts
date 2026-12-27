@@ -1,3 +1,4 @@
+import { rgb } from 'd3'
 import type { FloorElementKind } from '../../types'
 
 /**
@@ -49,9 +50,20 @@ export const COLUMN_DEFAULT_RADIUS_M = 0.3
 
 // Editor / map chrome.
 export const GRID_STROKE = 'rgba(148,163,184,0.35)' // slate-400 @ low alpha
+/** Grid repeated over the boundary's fill; its lines contrast with the fill color. */
+export const FILL_GRID_PATTERN_ID = 'meter-grid-on-fill'
+const GRID_STROKE_ON_LIGHT = 'rgba(15,23,42,0.18)'
+const GRID_STROKE_ON_DARK = 'rgba(255,255,255,0.35)'
+export function gridStrokeOn(fill: string | undefined): string {
+  const c = rgb(fill ?? '#ffffff')
+  const luma = 0.299 * c.r + 0.587 * c.g + 0.114 * c.b
+  return luma < 128 ? GRID_STROKE_ON_DARK : GRID_STROKE_ON_LIGHT
+}
 export const SCALE_BAR_COLOR = '#0F172A'
 export const EDIT_HANDLE_FILL = '#2563EB'
 export const EDIT_HANDLE_RADIUS_PX = 4
+/** On-screen reach of the wall tool's magnet to corners, the perimeter and other walls. */
+export const WALL_MAGNET_PX = 12
 export const RUBBER_BAND_STROKE = '#2563EB'
 export const RULER_STROKE = '#2563EB'
 // Wheel-zoom range [min k, max k]. min 0.1 = zoom out to ~10x the fitted view
