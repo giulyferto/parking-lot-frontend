@@ -102,7 +102,7 @@ export function bboxOfGeometry(g: Geometry): Bbox {
   return { minX, minY, maxX, maxY }
 }
 
-/** Spot extent, treating posX/posY as the center and ignoring rotation. */
+/** Spot extent as drawn: posX/posY is the center, rotation is in degrees. */
 export function bboxOfSpots(spots: Spot[]): Bbox | null {
   if (spots.length === 0) return null
   let minX = Infinity
@@ -110,8 +110,11 @@ export function bboxOfSpots(spots: Spot[]): Bbox | null {
   let maxX = -Infinity
   let maxY = -Infinity
   for (const s of spots) {
-    const halfW = s.width / 2
-    const halfH = s.height / 2
+    const rad = (s.rotation * Math.PI) / 180
+    const cos = Math.abs(Math.cos(rad))
+    const sin = Math.abs(Math.sin(rad))
+    const halfW = (s.width * cos + s.height * sin) / 2
+    const halfH = (s.width * sin + s.height * cos) / 2
     minX = Math.min(minX, s.posX - halfW)
     minY = Math.min(minY, s.posY - halfH)
     maxX = Math.max(maxX, s.posX + halfW)

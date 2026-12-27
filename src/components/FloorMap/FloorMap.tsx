@@ -74,34 +74,25 @@ export function FloorMap({
     const step = gridStepM && gridStepM > 0 ? gridStepM : 5
 
     const boundary = els.find((e) => e.kind === 'BOUNDARY')
-    const box: Bbox =
-      (boundary
-        ? bboxOfGeometry(boundary.geometry)
-        : unionBbox([bboxOfSpots(spots), ...els.map((e) => bboxOfGeometry(e.geometry))])) ?? {
-        minX: 0,
-        minY: 0,
-        maxX: 0,
-        maxY: 0,
-      }
+    const box: Bbox = unionBbox([
+      bboxOfSpots(spots),
+      ...els.map((e) => bboxOfGeometry(e.geometry)),
+    ]) ?? { minX: 0, minY: 0, maxX: 0, maxY: 0 }
 
     const drafting = !!editor?.draft || (!!spotRowTool?.active && !!spotRowTool.baseline)
     let vb: ViewBox
     if (drafting && frozenVbRef.current) {
       vb = frozenVbRef.current
     } else {
-      let { minX, minY } = box
-      const { maxX, maxY } = box
-      if (!boundary) {
-        minX = Math.min(minX, 0)
-        minY = Math.min(minY, 0)
-      }
-      const contentW = Math.max(maxX - minX, MIN_VIEW_W_M)
-      const contentH = Math.max(maxY - minY, MIN_VIEW_H_M)
+      // Center on the content's midpoint, so the minimum view size adds its
+      // slack evenly on every side.
+      const w = Math.max(box.maxX - box.minX, MIN_VIEW_W_M) + PADDING_M * 2
+      const h = Math.max(box.maxY - box.minY, MIN_VIEW_H_M) + PADDING_M * 2
       vb = {
-        x: minX - PADDING_M,
-        y: minY - PADDING_M,
-        w: contentW + PADDING_M * 2,
-        h: contentH + PADDING_M * 2,
+        x: (box.minX + box.maxX) / 2 - w / 2,
+        y: (box.minY + box.maxY) / 2 - h / 2,
+        w,
+        h,
       }
       frozenVbRef.current = vb
     }
