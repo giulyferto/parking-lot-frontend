@@ -64,12 +64,12 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         <BayMark tone="light" className="h-9 w-9" />
         <div className="leading-tight">
           <p className="font-display text-[15px] font-semibold tracking-tight text-white">Parking Lot Ops</p>
-          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-blue-200/60">Live deck control</p>
+          <p className="font-sign text-xs text-blue-200/60">Live deck control</p>
         </div>
       </div>
 
       <nav className="flex flex-1 flex-col gap-1 px-3">
-        <p className="px-3 pb-1 pt-3 font-mono text-[10px] uppercase tracking-[0.2em] text-blue-200/45">
+        <p className="px-3 pb-1 pt-3 font-sign text-xs text-blue-200/45">
           Floor
         </p>
         <NavLink to="/" end className={navLinkClass} onClick={onNavigate}>
@@ -78,7 +78,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         </NavLink>
         {user?.role === 'ADMIN' && (
           <>
-            <p className="px-3 pb-1 pt-4 font-mono text-[10px] uppercase tracking-[0.2em] text-blue-200/45">
+            <p className="px-3 pb-1 pt-4 font-sign text-xs text-blue-200/45">
               Configure
             </p>
             <NavLink to="/admin/parking-lots" className={navLinkClass} onClick={onNavigate}>
@@ -95,12 +95,12 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
       <div className="m-3 rounded-xl bg-white/[0.06] p-3">
         <div className="flex items-center gap-3">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-blue-500 font-mono text-xs font-semibold text-white">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-blue-500 font-sign text-xs font-semibold text-white">
             {initials}
           </span>
           <div className="min-w-0 flex-1 leading-tight">
             <p className="truncate text-sm font-medium text-white">{user?.name}</p>
-            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-blue-200/60">
+            <p className="font-sign text-xs text-blue-200/60">
               {user?.role === 'ADMIN' ? 'Administrator' : 'Attendant'}
             </p>
           </div>
@@ -177,7 +177,7 @@ export function PageShell({
 }) {
   return (
     <div className="mx-auto max-w-3xl px-5 py-8 sm:px-8">
-      <p className="font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-slate-500">
+      <p className="font-sign text-[13px] font-medium text-slate-500">
         {eyebrow}
       </p>
       <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight text-slate-900">{title}</h1>

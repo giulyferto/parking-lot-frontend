@@ -385,11 +385,3 @@ export function computeSpotRow(spec: SpotRowSpec): SpotRowPlacement[] {
   }
   return out
 }
-
-export function geometrySummary(g: Geometry): string {
-  if (g.type === 'Point') return 'Point'
-  if (g.type === 'Polygon') {
-    return `Polygon · ${g.coordinates.length} pts · ${Math.round(polygonArea(g.coordinates))} m²`
-  }
-  return `Line · ${formatMeters(polylineLength(g.coordinates))}`
-}

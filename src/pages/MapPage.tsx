@@ -104,7 +104,7 @@ export function MapPage() {
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
           <div className="flex flex-wrap items-end gap-3">
             <label className="block">
-              <span className="mb-1 block font-mono text-[10px] uppercase tracking-[0.18em] text-slate-500">
+              <span className="mb-1 block font-sign text-xs text-slate-500">
                 Lot
               </span>
               <select
@@ -120,7 +120,7 @@ export function MapPage() {
               </select>
             </label>
             <label className="block">
-              <span className="mb-1 block font-mono text-[10px] uppercase tracking-[0.18em] text-slate-500">
+              <span className="mb-1 block font-sign text-xs text-slate-500">
                 Floor
               </span>
               <select
@@ -147,7 +147,7 @@ export function MapPage() {
         <div className="min-h-[55vh] min-w-0 p-4 md:min-h-0 md:flex-1 sm:p-6">
           <div className="deck-grid h-full min-h-[24rem] w-full overflow-hidden rounded-xl border border-slate-200 md:min-h-0">
             {loading ? (
-              <p className="p-6 font-mono text-xs uppercase tracking-[0.16em] text-slate-400">
+              <p className="p-6 font-sign text-xs text-slate-400">
                 Loading floor…
               </p>
             ) : spots.length === 0 && elements.length === 0 ? (
@@ -201,7 +201,7 @@ function OccupancyMeter({
           <span className="ml-1 text-sm font-medium text-slate-400">of {total || 0} open</span>
         </p>
         <span
-          className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] ${
+          className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 font-sign text-xs font-semibold ${
             connected ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'
           }`}
         >
@@ -249,7 +249,7 @@ function Legend({ counts }: { counts: Record<SpotStatus, number> }) {
             style={{ backgroundColor: SPOT_COLORS[status] }}
           />
           {label}
-          <span className="font-mono text-[11px] text-slate-400">{counts[status]}</span>
+          <span className="font-sign text-[11px] text-slate-400">{counts[status]}</span>
         </span>
       ))}
     </div>

@@ -1,8 +1,8 @@
-import { aisleWidthForAngle } from '../../../components/FloorMap/spotDimensions'
 import type { SpotRowToolBag } from '../../../components/FloorMap/useSpotRowTool'
-import { Eyebrow } from '../../../components/ui'
-import { btn, field } from '../../../components/styles'
-import { microLabel, presetChip } from './styles'
+import { btn } from '../../../components/styles'
+import { VEHICLE_LABELS } from './constants'
+import { CheckRow, GroupRow, Option, Row, Section, TextButton } from './inspector'
+import { compactField } from './styles'
 
 export function SpotRowPanel({
   tool,
@@ -20,94 +20,90 @@ export function SpotRowPanel({
   const last = placements[placements.length - 1]?.code
   const num = (raw: string) => (raw === '' ? 0 : Number(raw))
 
-  return (
-    <div>
-      <Eyebrow className="mb-3">Parking row</Eyebrow>
+  const status = tool.phase !== 'ready' ? null : tool.busy || !tool.synced ? 'Saving…' : 'Saved'
 
-      {tool.phase === 'idle' && (
-        <p className="mb-3 text-xs leading-relaxed text-slate-500">
-          Click the two ends of the row along the aisle on the plan - the bays go to the side
-          where they fit and are created with the second click. Any change afterwards is saved by
-          itself.
+  return (
+    <Section
+      title="Parking row"
+      action={status && <span className="text-[13px] text-slate-500">{status}</span>}
+    >
+      {tool.phase === 'idle' ? (
+        <p className="mb-2 text-sm leading-relaxed text-slate-600">
+          Click where the row starts, then where it ends. The bays go to the side where they fit.
+        </p>
+      ) : (
+        <p className="mb-2 font-sign text-sm tabular-nums text-slate-900">
+          {placements.length} {placements.length === 1 ? 'bay' : 'bays'}
+          {placements.length > 1 && `, ${first} to ${last}`}
+          {placements.length === 1 && `, ${first}`}
+          <span className="text-slate-500"> along {(placements.length * pitch).toFixed(1)} m</span>
         </p>
       )}
 
-      <div className="mb-3 flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+      <div className="flex min-h-9 items-center justify-between gap-4 text-sm text-slate-600">
         <span>
-          <span className="font-semibold text-slate-900">{params.angleDeg}&deg;</span>{' '}
-          {params.vehicleType.toLowerCase()} · {params.stallWidthM}&times;{params.stallDepthM} m ·{' '}
-          {aisleWidthForAngle(params.angleDeg)} m aisle
+          {VEHICLE_LABELS[params.vehicleType]}, {params.stallWidthM} × {params.stallDepthM} m at{' '}
+          {params.angleDeg}°
         </span>
-        <button
-          type="button"
-          onClick={onEditSetup}
-          className="shrink-0 font-semibold text-blue-600 hover:text-blue-700"
-        >
-          Change setup
-        </button>
+        <TextButton tone="accent" onClick={onEditSetup}>
+          Change
+        </TextButton>
       </div>
 
-      <div className="space-y-3 text-sm text-slate-600">
-        {tool.phase !== 'idle' && (
-          <>
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={params.autoFill}
-                onChange={(e) => tool.setParams({ autoFill: e.target.checked })}
-              />
-              Fill the baseline to length
-            </label>
-
-            {params.autoFill ? (
-              <p className="text-[11px] text-slate-400">
-                Fits {tool.capacity} {tool.capacity === 1 ? 'bay' : 'bays'} · {tool.leftoverM.toFixed(2)} m
-                left over
+      {tool.phase !== 'idle' && (
+        <>
+          <CheckRow
+            label="Fill the whole line"
+            checked={params.autoFill}
+            onChange={(autoFill) => tool.setParams({ autoFill })}
+          />
+          {params.autoFill ? (
+            tool.leftoverM >= 0.05 && (
+              <p className="-mt-1 mb-1 pl-6.5 text-[13px] text-slate-500">
+                {tool.leftoverM.toFixed(2)} m left over
               </p>
-            ) : (
-              <label className="block">
-                <span className={microLabel}>Count</span>
-                <input
-                  type="number"
-                  min="1"
-                  step="1"
-                  value={params.count}
-                  onChange={(e) => tool.setParams({ count: num(e.target.value) })}
-                  className={`${field} px-2 py-1.5`}
-                />
-              </label>
-            )}
+            )
+          ) : (
+            <Row label="Number of bays">
+              <input
+                type="number"
+                min="1"
+                step="1"
+                value={params.count}
+                onChange={(e) => tool.setParams({ count: num(e.target.value) })}
+                className={`${compactField} w-24`}
+              />
+            </Row>
+          )}
+          {params.angleDeg !== 90 && (
+            <CheckRow
+              label="Lean the other way"
+              checked={params.flip}
+              onChange={(flip) => tool.setParams({ flip })}
+            />
+          )}
+          <div className="py-1.5">
+            <Option pressed={false} onClick={tool.switchSide} title="Shortcut: F">
+              Switch side
+            </Option>
+          </div>
+        </>
+      )}
 
-            <button type="button" onClick={tool.switchSide} className={presetChip}>
-              Switch side (F)
-            </button>
-
-            {params.angleDeg !== 90 && (
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={params.flip}
-                  onChange={(e) => tool.setParams({ flip: e.target.checked })}
-                />
-                Flip the angle direction
-              </label>
-            )}
-          </>
-        )}
-
-        <div className="flex gap-2">
-          <label className="flex-1">
-            <span className={microLabel}>Code prefix</span>
+      <GroupRow label="Numbering">
+        <div className="grid grid-cols-3 gap-2 text-[13px] text-slate-500">
+          <label>
+            Prefix
             <input
               type="text"
               value={params.codePrefix}
               onChange={(e) => tool.setParams({ codePrefix: e.target.value })}
-              placeholder="e.g. A-"
-              className={`${field} px-2 py-1.5`}
+              placeholder="A-"
+              className={`${compactField} mt-1 w-full`}
             />
           </label>
-          <label className="w-24">
-            <span className={microLabel}>Start</span>
+          <label>
+            From
             <input
               type="number"
               min="0"
@@ -118,59 +114,34 @@ export function SpotRowPanel({
               onChange={(e) =>
                 tool.setParams({ codeStart: e.target.value === '' ? null : Number(e.target.value) })
               }
-              className={`${field} px-2 py-1.5`}
+              className={`${compactField} mt-1 w-full`}
             />
           </label>
-          <label className="w-16">
-            <span className={microLabel}>Pad</span>
+          <label>
+            Digits
             <input
               type="number"
               min="0"
               step="1"
               value={params.codePad}
               onChange={(e) => tool.setParams({ codePad: num(e.target.value) })}
-              className={`${field} px-2 py-1.5`}
+              className={`${compactField} mt-1 w-full`}
             />
           </label>
         </div>
+      </GroupRow>
+      {params.codeStart != null && tool.startNumber !== params.codeStart && (
+        <p className="text-[13px] leading-snug text-amber-700">
+          Numbers from {params.codeStart} are taken, so the row starts at {tool.startNumber}.
+        </p>
+      )}
+      <CheckRow
+        label="Number from the other end"
+        checked={params.reverseCodes}
+        onChange={(reverseCodes) => tool.setParams({ reverseCodes })}
+      />
 
-        <label className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            checked={params.reverseCodes}
-            onChange={(e) => tool.setParams({ reverseCodes: e.target.checked })}
-          />
-          Number from the other end
-        </label>
-      </div>
-
-      <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
-        {placements.length > 0 ? (
-          <>
-            <p>
-              <span className="font-semibold text-slate-900">
-                {placements.length} {placements.length === 1 ? 'bay' : 'bays'}
-              </span>{' '}
-              · {params.stallWidthM} &times; {params.stallDepthM} m · {params.angleDeg}&deg; · row{' '}
-              {(placements.length * pitch).toFixed(1)} m
-            </p>
-            {first && <p className="mt-0.5 font-mono text-slate-500">{first} … {last}</p>}
-          </>
-        ) : (
-          <p className="text-slate-400">Draw a baseline to preview the row.</p>
-        )}
-        {params.codeStart != null && tool.startNumber !== params.codeStart && (
-          <p className="mt-1 font-semibold text-amber-600">
-            From {params.codeStart} the row would run into codes in use, so it starts at{' '}
-            {tool.startNumber}.
-          </p>
-        )}
-        {tool.phase === 'ready' && (
-          <p className="mt-1 text-slate-400">{tool.busy || !tool.synced ? 'Saving…' : 'Saved'}</p>
-        )}
-      </div>
-
-      <div className="mt-3 flex gap-2">
+      <div className="mt-3 flex items-center gap-4">
         <button
           type="button"
           disabled={tool.busy}
@@ -182,18 +153,17 @@ export function SpotRowPanel({
         >
           Done
         </button>
-        <button
-          type="button"
+        <TextButton
+          tone={tool.committed ? 'danger' : 'neutral'}
           disabled={tool.busy}
           onClick={async () => {
             await tool.cancel()
             onDone()
           }}
-          className={btn.ghost}
         >
           {tool.committed ? 'Delete row' : 'Cancel'}
-        </button>
+        </TextButton>
       </div>
-    </div>
+    </Section>
   )
 }

@@ -19,6 +19,7 @@ import {
   ELEMENT_DASH,
   ELEMENT_STROKE_WIDTH,
   FILL_GRID_PATTERN_ID,
+  MAP_FONT,
   STREET_DEFAULT_WIDTH_M,
   STREET_EDGE_M,
   STREET_TWO_LANE_MIN_WIDTH_M,
@@ -168,7 +169,7 @@ export function renderElement(
               .attr('y', my + ((my - c[1]) / ol) * dist)
               .attr('text-anchor', 'middle')
               .attr('dominant-baseline', 'central')
-              .attr('font-family', '"IBM Plex Mono", ui-monospace, monospace')
+              .attr('font-family', MAP_FONT)
               .attr('font-size', fontM)
               .attr('font-weight', 600)
               .attr('fill', selected ? EDIT_HANDLE_FILL : '#0F172A')
@@ -253,7 +254,7 @@ export function renderElement(
                 .attr('y', cy + dyM)
                 .attr('text-anchor', 'middle')
                 .attr('dominant-baseline', 'central')
-                .attr('font-family', '"IBM Plex Mono", ui-monospace, monospace')
+                .attr('font-family', MAP_FONT)
                 .attr('font-size', sizeM)
                 .attr('font-weight', weight)
                 .attr('fill', selected ? EDIT_HANDLE_FILL : colors.stroke)
@@ -262,7 +263,7 @@ export function renderElement(
                 .style('paint-order', 'stroke')
                 .style('pointer-events', 'none')
                 .text(text)
-            caption(-fontM * 0.72, (el.style?.label ?? 'Entrance').toUpperCase(), 700, fontM)
+            caption(-fontM * 0.72, el.style?.label || 'Entrance', 700, fontM)
             caption(fontM * 0.72, formatMeters(span), 600, fontM * 0.9)
           }
         }
@@ -285,7 +286,7 @@ export function renderElement(
           .attr('y', y)
           .attr('text-anchor', 'middle')
           .attr('dominant-baseline', 'central')
-          .attr('font-family', '"IBM Plex Mono", ui-monospace, monospace')
+          .attr('font-family', MAP_FONT)
           .attr('font-size', fontM)
           .attr('font-weight', 600)
           .attr('fill', recolored ? EDIT_HANDLE_FILL : fill)

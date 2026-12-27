@@ -3,7 +3,7 @@ import type { SpotRowToolBag } from '../../../components/FloorMap/useSpotRowTool
 import { Eyebrow } from '../../../components/ui'
 import { btn, field } from '../../../components/styles'
 import type { VehicleType } from '../../../types'
-import { VEHICLE_TYPES } from './constants'
+import { VEHICLE_LABELS, VEHICLE_TYPES } from './constants'
 import { microLabel } from './styles'
 import { RowAngleDial } from './RowAngleDial'
 
@@ -63,7 +63,7 @@ export function RowSetupPopover({
             >
               {VEHICLE_TYPES.map((t) => (
                 <option key={t} value={t}>
-                  {t}
+                  {VEHICLE_LABELS[t]}
                 </option>
               ))}
             </select>

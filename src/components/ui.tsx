@@ -6,7 +6,7 @@ import type { ReactNode } from 'react'
 export function Eyebrow({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
     <p
-      className={`font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-slate-500 ${className}`}
+      className={`font-sign text-[13px] font-medium text-slate-500 ${className}`}
     >
       {children}
     </p>

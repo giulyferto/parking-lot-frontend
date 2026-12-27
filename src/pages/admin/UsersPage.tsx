@@ -56,7 +56,7 @@ export function UsersPage() {
                 <p className="truncate text-sm text-slate-500">{u.email}</p>
               </div>
               <span
-                className={`shrink-0 rounded-full px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] ${
+                className={`shrink-0 rounded-full px-2.5 py-1 font-sign text-xs font-semibold ${
                   u.role === 'ADMIN' ? 'bg-blue-50 text-blue-700' : 'bg-slate-100 text-slate-600'
                 }`}
               >

@@ -3,6 +3,13 @@ import type { ColumnShape, VehicleType } from '../../../types'
 
 export const VEHICLE_TYPES: VehicleType[] = ['CAR', 'MOTORCYCLE', 'EV', 'HANDICAP']
 
+export const VEHICLE_LABELS: Record<VehicleType, string> = {
+  CAR: 'Car',
+  MOTORCYCLE: 'Motorcycle',
+  EV: 'Electric',
+  HANDICAP: 'Accessible',
+}
+
 export function columnSizeLabel(shape: ColumnShape): string {
   return shape === 'square' ? 'Side (m)' : 'Diameter (m)'
 }

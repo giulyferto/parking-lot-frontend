@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { getFloor } from '../../api/floors'
 import { listSpots } from '../../api/spots'
@@ -8,7 +8,11 @@ import { useFloorPlanEditor, type EditorTool } from '../../components/FloorMap/u
 import { useSpotRowTool } from '../../components/FloorMap/useSpotRowTool'
 import { useUndoStack } from './useUndoStack'
 import { AddSpotForm, SelectionPanel, SpotEditor } from './floorEditorPage/SpotPanels'
-import { PlanScalePanel } from './floorEditorPage/PlanScalePanel'
+import { CalibratePanel } from './floorEditorPage/CalibratePanel'
+import { CanvasControls } from './floorEditorPage/CanvasControls'
+import { ElementEditor } from './floorEditorPage/ElementEditor'
+import { ElementList } from './floorEditorPage/ElementList'
+import { Section, TextButton } from './floorEditorPage/inspector'
 import { PanHandle, SelectHandle, ToolHint, ToolStrip } from './floorEditorPage/Toolbar'
 import { SpotRowPanel } from './floorEditorPage/SpotRowPanel'
 import { useFloorElementActions } from './floorEditorPage/useFloorElementActions'
@@ -228,10 +232,27 @@ export function FloorEditorPage() {
     spotRowPhaseRef.current = spotRow.phase
   }, [spotRow.phase, spotRowPhaseRef])
 
+  const listedAsSelected = useMemo(
+    () =>
+      editor.selectedElementId
+        ? new Set([...selectedElementIds, editor.selectedElementId])
+        : selectedElementIds,
+    [editor.selectedElementId, selectedElementIds],
+  )
+
+  // The editor for whatever gets selected opens at the top of the sidebar, so
+  // bring it into view when the list below had been scrolled.
+  const asideRef = useRef<HTMLElement | null>(null)
+  const inspecting =
+    editor.selectedElementId ?? (selectionSize > 0 ? [...selectedSpotIds, ...selectedElementIds][0] : null)
+  useEffect(() => {
+    if (inspecting) asideRef.current?.scrollTo({ top: 0 })
+  }, [inspecting])
+
   const boundaryExists = useMemo(() => elements.some((e) => e.kind === 'BOUNDARY'), [elements])
 
   if (!floor) {
-    return <div className="px-6 py-6 font-mono text-xs uppercase tracking-[0.16em] text-slate-400">Loading…</div>
+    return <div className="px-6 py-6 font-sign text-xs text-slate-400">Loading…</div>
   }
 
   return (
@@ -246,7 +267,7 @@ export function FloorEditorPage() {
           </Link>
           <h1 className="mt-0.5 font-display text-xl font-semibold tracking-tight text-slate-900">
             {floor.name}
-            <span className="ml-2 font-mono text-xs uppercase tracking-[0.16em] text-slate-400">
+            <span className="ml-2 font-sign text-xs text-slate-400">
               Plan &amp; layout
             </span>
           </h1>
@@ -316,51 +337,37 @@ export function FloorEditorPage() {
           </div>
         </div>
 
-        <aside className="w-full shrink-0 space-y-5 border-t border-slate-200 bg-white p-5 md:w-96 md:overflow-y-auto md:border-l md:border-t-0">
-          <PlanScalePanel
-            editor={editor}
-            elements={elements}
-            gridStepM={gridStepM}
-            onGridStepM={setGridStepM}
-            snapEnabled={snapEnabled}
-            onSnapEnabled={setSnapEnabled}
+        <aside
+          ref={asideRef}
+          aria-label="Plan inspector"
+          className="w-full shrink-0 border-t border-slate-200 bg-white md:w-[22rem] md:overflow-y-auto md:border-l md:border-t-0"
+        >
+          <CanvasControls
             showGrid={showGrid}
             onShowGrid={setShowGrid}
+            snapEnabled={snapEnabled}
+            onSnapEnabled={setSnapEnabled}
             showScaleBar={showScaleBar}
             onShowScaleBar={setShowScaleBar}
-            onSelectElement={(id) => {
-              setTool('select')
-              clearSelection()
-              editor.selectElement(id)
-            }}
+            gridStepM={gridStepM}
+            onGridStepM={setGridStepM}
           />
-          <hr className="border-slate-100" />
-          {editor.tool === 'spotRow' && (
-            <>
-              <SpotRowPanel
-                tool={spotRow}
-                onDone={() => setTool('select')}
-                onEditSetup={() => setSetupOpen(true)}
-              />
-              <hr className="border-slate-100" />
-            </>
-          )}
-          <AddSpotForm onCreate={handleCreateSpot} />
-          {spots.length > 0 && (
-            <button
-              type="button"
-              disabled={spotRow.busy || undoStack.busy}
-              onClick={() => {
-                if (editor.tool === 'spotRow') setTool('select')
-                void handleRenumber()
-              }}
-              className="-mt-2 text-xs font-semibold text-blue-600 hover:text-blue-700 disabled:opacity-40"
-            >
-              Renumber all bays to close gaps…
-            </button>
-          )}
-          <hr className="border-slate-100" />
-          {selectedSpots.length === 1 && selectedElements.length === 0 ? (
+
+          {editor.tool === 'spotRow' ? (
+            <SpotRowPanel
+              tool={spotRow}
+              onDone={() => setTool('select')}
+              onEditSetup={() => setSetupOpen(true)}
+            />
+          ) : editor.tool === 'calibrate' ? (
+            <CalibratePanel editor={editor} />
+          ) : editor.selectedElement ? (
+            <ElementEditor
+              key={editor.selectedElement.id}
+              editor={editor}
+              element={editor.selectedElement}
+            />
+          ) : selectedSpots.length === 1 && selectedElements.length === 0 ? (
             <SpotEditor
               key={selectedSpots[0].id}
               spot={selectedSpots[0]}
@@ -376,12 +383,44 @@ export function FloorEditorPage() {
               onSetStatus={(status: SpotStatus) => handleSetStatusMany(selectedSpots, status)}
               onDelete={handleDeleteSelection}
             />
-          ) : (
-            <p className="text-sm text-slate-400">
-              Click a bay to edit it - shift/cmd-click or drag a rectangle to select several bays,
-              columns or walls.
+          ) : null}
+
+          <Section title="On the plan">
+            <ElementList
+              elements={elements}
+              selectedIds={listedAsSelected}
+              onSelect={(id) => {
+                setTool('select')
+                clearSelection()
+                editor.selectElement(id)
+              }}
+              onDelete={editor.deleteElement}
+            />
+          </Section>
+
+          <Section
+            title={spots.length > 0 ? `Bays (${spots.length})` : 'Bays'}
+            action={
+              spots.length > 0 && (
+                <TextButton
+                  tone="accent"
+                  disabled={spotRow.busy || undoStack.busy}
+                  onClick={() => {
+                    if (editor.tool === 'spotRow') setTool('select')
+                    void handleRenumber()
+                  }}
+                >
+                  Renumber
+                </TextButton>
+              )
+            }
+          >
+            <AddSpotForm onCreate={handleCreateSpot} />
+            <p className="mt-3 text-[13px] leading-relaxed text-slate-500">
+              To add many at once, use Parking row. To edit several, drag a box around them or
+              Shift-click.
             </p>
-          )}
+          </Section>
         </aside>
       </div>
     </div>

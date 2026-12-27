@@ -4,7 +4,7 @@ import { createRatePlan } from '../../../api/ratePlans'
 import { Eyebrow } from '../../../components/ui'
 import { btn, field } from '../../../components/styles'
 import type { RatePlan, VehicleType } from '../../../types'
-import { VEHICLE_TYPES } from './constants'
+import { VEHICLE_LABELS, VEHICLE_TYPES } from './constants'
 
 export function RatePlansEditor({
   floorId,
@@ -52,8 +52,8 @@ export function RatePlansEditor({
             key={plan.id}
             className="rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-600"
           >
-            <span className="font-mono font-semibold uppercase tracking-[0.1em] text-slate-800">
-              {plan.vehicleType}
+            <span className="font-sign font-semibold text-slate-800">
+              {VEHICLE_LABELS[plan.vehicleType]}
             </span>{' '}
             — hourly {plan.currency} {plan.hourlyRate}
             {plan.nightRate ? `, night ${plan.nightRate}` : ''}
@@ -74,7 +74,7 @@ export function RatePlansEditor({
         >
           {VEHICLE_TYPES.map((t) => (
             <option key={t} value={t}>
-              {t}
+              {VEHICLE_LABELS[t]}
             </option>
           ))}
         </select>

@@ -3,6 +3,7 @@ import type { FloorElement } from '../../../types'
 import {
   EDIT_HANDLE_FILL,
   EDIT_HANDLE_RADIUS_PX,
+  MAP_FONT,
   RUBBER_BAND_STROKE,
   RULER_STROKE,
   WALL_MAGNET_PX,
@@ -84,7 +85,7 @@ export function drawOverlay(
         .attr('y', end[1] + widthM / 2 + font * 1.1)
         .attr('text-anchor', 'middle')
         .attr('dominant-baseline', 'central')
-        .attr('font-family', '"IBM Plex Mono", ui-monospace, monospace')
+        .attr('font-family', MAP_FONT)
         .attr('font-size', font)
         .attr('font-weight', 700)
         .attr('fill', RUBBER_BAND_STROKE)
@@ -124,7 +125,7 @@ export function drawOverlay(
           .attr('y', (a[1] + b[1]) / 2 + ny * off)
           .attr('text-anchor', 'middle')
           .attr('dominant-baseline', 'central')
-          .attr('font-family', '"IBM Plex Mono", ui-monospace, monospace')
+          .attr('font-family', MAP_FONT)
           .attr('font-size', font)
           .attr('font-weight', live ? 700 : 600)
           .attr('fill', live ? RUBBER_BAND_STROKE : 'rgba(37,99,235,0.6)')
@@ -296,7 +297,7 @@ export function drawOverlay(
       .attr('x', (a[0] + b[0]) / 2)
       .attr('y', (a[1] + b[1]) / 2 - font)
       .attr('text-anchor', 'middle')
-      .attr('font-family', '"IBM Plex Mono", ui-monospace, monospace')
+      .attr('font-family', MAP_FONT)
       .attr('font-size', font)
       .attr('fill', RULER_STROKE)
       .attr('stroke', 'rgba(255,255,255,0.9)')
@@ -365,7 +366,7 @@ export function drawOverlay(
         .attr('y', mid[1] - across[1] * baySide * rowFont * 1.4)
         .attr('text-anchor', 'middle')
         .attr('dominant-baseline', 'central')
-        .attr('font-family', '"IBM Plex Mono", ui-monospace, monospace')
+        .attr('font-family', MAP_FONT)
         .attr('font-size', rowFont)
         .attr('fill', SPOT_SELECTED_STROKE)
         .attr('stroke', 'rgba(255,255,255,0.9)')
@@ -402,7 +403,7 @@ export function drawOverlay(
         )
         .attr('text-anchor', 'middle')
         .attr('dominant-baseline', 'central')
-        .attr('font-family', '"IBM Plex Mono", ui-monospace, monospace')
+        .attr('font-family', MAP_FONT)
         .attr('font-size', pxToMeters(11, k))
         .attr('font-weight', 700)
         .attr('fill', SPOT_SELECTED_STROKE)

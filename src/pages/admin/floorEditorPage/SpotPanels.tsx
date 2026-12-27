@@ -5,12 +5,12 @@ import type { SpotInput, SpotLayoutInput } from '../../../api/spots'
 import { ELEMENT_LABELS } from '../../../components/FloorMap/floorElementStyles'
 import { SPOT_COLORS } from '../../../components/FloorMap/spotColors'
 import { ANGLE_PRESETS_DEG, STALL_PRESETS } from '../../../components/FloorMap/spotDimensions'
-import { Eyebrow } from '../../../components/ui'
-import { btn, field } from '../../../components/styles'
+import { btn } from '../../../components/styles'
 import type { FloorElement, FloorElementKind, Spot, SpotStatus, VehicleType } from '../../../types'
 import type { UndoCommand } from '../useUndoStack'
-import { VEHICLE_TYPES } from './constants'
-import { microLabel, presetChip } from './styles'
+import { VEHICLE_LABELS, VEHICLE_TYPES } from './constants'
+import { GroupRow, Option, Row, Section, TextButton, UnitInput } from './inspector'
+import { compactField } from './styles'
 
 export function AddSpotForm({ onCreate }: { onCreate: (input: SpotInput) => Promise<void> }) {
   const [code, setCode] = useState('')
@@ -29,32 +29,67 @@ export function AddSpotForm({ onCreate }: { onCreate: (input: SpotInput) => Prom
   }
 
   return (
-    <form onSubmit={handleSubmit}>
-      <Eyebrow className="mb-3">Add bay</Eyebrow>
-      <div className="mb-2 flex gap-2">
-        <input
-          required
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-          placeholder="Code, e.g. A-01"
-          className={field}
-        />
-        <select
-          value={vehicleType}
-          onChange={(e) => setVehicleType(e.target.value as VehicleType)}
-          className={`${field} w-auto`}
-        >
-          {VEHICLE_TYPES.map((t) => (
-            <option key={t} value={t}>
-              {t}
-            </option>
-          ))}
-        </select>
-      </div>
-      <button type="submit" disabled={submitting} className={`${btn.ghost} w-full`}>
-        Add bay — standard stall size for its type
+    <form onSubmit={handleSubmit} className="flex items-center gap-2 pt-1">
+      <input
+        required
+        aria-label="Bay number"
+        value={code}
+        onChange={(e) => setCode(e.target.value)}
+        placeholder="A-01"
+        className={`${compactField} min-w-0 flex-1`}
+      />
+      <select
+        aria-label="Vehicle type"
+        value={vehicleType}
+        onChange={(e) => setVehicleType(e.target.value as VehicleType)}
+        className={`${compactField} w-28`}
+      >
+        {VEHICLE_TYPES.map((t) => (
+          <option key={t} value={t}>
+            {VEHICLE_LABELS[t]}
+          </option>
+        ))}
+      </select>
+      <button
+        type="submit"
+        disabled={submitting}
+        className="min-h-8 rounded-md border border-slate-300 bg-white px-3 text-[13px] font-semibold text-slate-700 transition-colors hover:border-slate-400 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600 disabled:opacity-50"
+      >
+        Add bay
       </button>
     </form>
+  )
+}
+
+const STATUS_OPTIONS: Array<[SpotStatus, string]> = [
+  ['AVAILABLE', 'Open'],
+  ['MAINTENANCE', 'Maintenance'],
+  ['DISABLED', 'Out of service'],
+]
+
+function StatusPicker({
+  value,
+  onChange,
+}: {
+  value?: SpotStatus
+  onChange: (status: SpotStatus) => void
+}) {
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {STATUS_OPTIONS.map(([status, label]) => (
+        <Option
+          key={status}
+          pressed={value === status}
+          onClick={() => value !== status && onChange(status)}
+        >
+          <span
+            className="inline-block h-3.5 w-2.5 rounded-[2px]"
+            style={{ backgroundColor: SPOT_COLORS[status] }}
+          />
+          {label}
+        </Option>
+      ))}
+    </div>
   )
 }
 
@@ -83,66 +118,36 @@ export function SelectionPanel({
     .join(' + ')
 
   return (
-    <div>
-      <div className="mb-3 flex items-center justify-between">
-        <h2 className="font-display text-sm font-semibold tracking-tight text-slate-900">
-          {title} selected
-        </h2>
-        <button onClick={onClose} className="text-xs font-medium text-slate-400 hover:text-slate-600">
-          Close
-        </button>
-      </div>
-
+    <Section title={`${title} selected`} action={<TextButton onClick={onClose}>Close</TextButton>}>
       {spots.length > 0 && (
-        <p className="mb-3 font-mono text-xs text-slate-500">
+        <p className="mb-2 font-sign text-sm leading-relaxed tabular-nums text-slate-600">
           {spots.map((s) => s.code).join(', ')}
         </p>
       )}
       {elements.length > 0 && (
-        <p className="mb-3 font-mono text-xs text-slate-500">
+        <p className="mb-2 text-sm text-slate-600">
           {[...kindCounts].map(([kind, n]) => `${n} × ${ELEMENT_LABELS[kind]}`).join(', ')}
         </p>
       )}
 
       {spots.length > 0 && (
-        <div className="mb-4">
-          <label className="mb-1.5 block font-mono text-[10px] uppercase tracking-[0.14em] text-slate-400">
-            Bay status
-          </label>
-          <div className="flex flex-wrap gap-2">
-            {(['AVAILABLE', 'DISABLED', 'MAINTENANCE'] as SpotStatus[]).map((s) => (
-              <button
-                key={s}
-                onClick={() => onSetStatus(s)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50"
-              >
-                <span
-                  className="inline-block h-2.5 w-3.5 rounded-[2px] ring-1 ring-inset ring-white/70"
-                  style={{ backgroundColor: SPOT_COLORS[s] }}
-                />
-                {s.charAt(0) + s.slice(1).toLowerCase()}
-              </button>
-            ))}
-          </div>
+        <GroupRow label="Set status">
+          <StatusPicker onChange={onSetStatus} />
           {anyOccupied && (
-            <p className="mt-1.5 text-[11px] leading-snug text-slate-500">
-              Occupied bays in the selection are skipped - use the map's check-out flow for those.
+            <p className="mt-1.5 text-[13px] leading-snug text-slate-500">
+              Bays with a car keep their status. Check the car out from the live map first.
             </p>
           )}
-        </div>
+        </GroupRow>
       )}
 
-      <p className="mb-3 text-[11px] leading-snug text-slate-400">
-        Drag any selected item to move them all together.
+      <p className="my-2 text-[13px] leading-snug text-slate-500">
+        Drag any of them on the plan to move them together.
       </p>
-
-      <button
-        onClick={onDelete}
-        className="text-xs font-semibold text-red-600 hover:text-red-700"
-      >
+      <TextButton tone="danger" onClick={onDelete}>
         Delete {total} {total === 1 ? 'item' : 'items'}
-      </button>
-    </div>
+      </TextButton>
+    </Section>
   )
 }
 
@@ -236,117 +241,80 @@ export function SpotEditor({
     onChanged()
   }
 
+  const sizeChanged =
+    Number(width) !== spot.width ||
+    Number(height) !== spot.height ||
+    Number(rotation) !== spot.rotation
+
   return (
-    <div>
-      <div className="mb-3 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <span
-            className="inline-block h-3 w-4 rounded-[3px] ring-1 ring-inset ring-white/70"
-            style={{ backgroundColor: SPOT_COLORS[spot.status] }}
-          />
-          <h2 className="font-display text-sm font-semibold tracking-tight text-slate-900">
-            Bay {spot.code}
-          </h2>
-        </div>
-        <button onClick={onClose} className="text-xs font-medium text-slate-400 hover:text-slate-600">
-          Close
-        </button>
-      </div>
-
-      <div className="mb-2">
-        <span className={microLabel}>Stall preset</span>
-        <div className="flex flex-wrap gap-1.5">
-          {STALL_PRESETS.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              title={p.note}
-              onClick={() => {
-                setWidth(String(p.size.width))
-                setHeight(String(p.size.height))
-              }}
-              className={presetChip}
-            >
-              {p.label}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="mb-3">
-        <span className={microLabel}>Angle</span>
-        <div className="flex flex-wrap gap-1.5">
-          {ANGLE_PRESETS_DEG.map((deg) => (
-            <button
-              key={deg}
-              type="button"
-              onClick={() => setRotation(String(deg))}
-              className={presetChip}
-            >
-              {deg}&deg;
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <form onSubmit={handleSaveGeometry} className="mb-4 space-y-2.5">
-        <div className="flex gap-2">
-          {[
-            ['Width', width, setWidth] as const,
-            ['Height', height, setHeight] as const,
-            ['Rotation', rotation, setRotation] as const,
-          ].map(([label, value, set]) => (
-            <div key={label} className="flex-1">
-              <label className="mb-1 block font-mono text-[10px] uppercase tracking-[0.14em] text-slate-400">
-                {label}
-              </label>
-              <input
-                type="number"
-                value={value}
-                onChange={(e) => set(e.target.value)}
-                className={`${field} px-2 py-1.5`}
-              />
-            </div>
-          ))}
-        </div>
-        <button type="submit" disabled={saving} className={`${btn.ghost} w-full`}>
-          Save size &amp; rotation
-        </button>
-      </form>
-
+    <Section title={`Bay ${spot.code}`} action={<TextButton onClick={onClose}>Close</TextButton>}>
       {spot.status !== 'OCCUPIED' ? (
-        <div className="mb-4">
-          <label className="mb-1.5 block font-mono text-[10px] uppercase tracking-[0.14em] text-slate-400">
-            Status
-          </label>
-          <div className="flex flex-wrap gap-2">
-            {(['AVAILABLE', 'DISABLED', 'MAINTENANCE'] as SpotStatus[]).map((s) => (
-              <button
-                key={s}
-                onClick={() => handleSetStatus(s)}
-                disabled={spot.status === s}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:border-blue-200 disabled:bg-blue-50 disabled:text-blue-700"
-              >
-                <span
-                  className="inline-block h-2.5 w-3.5 rounded-[2px] ring-1 ring-inset ring-white/70"
-                  style={{ backgroundColor: SPOT_COLORS[s] }}
-                />
-                {s.charAt(0) + s.slice(1).toLowerCase()}
-              </button>
-            ))}
-          </div>
-        </div>
+        <GroupRow label="Status">
+          <StatusPicker value={spot.status} onChange={(status) => void handleSetStatus(status)} />
+        </GroupRow>
       ) : (
-        <p className="mb-4 text-xs leading-relaxed text-slate-500">
-          This bay is occupied. Use the map’s check-out flow, not this panel, to free it.
+        <p className="mb-2 text-sm leading-relaxed text-slate-600">
+          There's a car here. Check it out from the live map to free the bay.
         </p>
       )}
 
-      <button
-        onClick={handleDelete}
-        className="text-xs font-semibold text-red-600 hover:text-red-700"
-      >
-        Delete bay
-      </button>
-    </div>
+      <form onSubmit={handleSaveGeometry}>
+        <GroupRow label="Size">
+          <div className="flex flex-wrap gap-1.5">
+            {STALL_PRESETS.map((p) => (
+              <Option
+                key={p.id}
+                title={p.note}
+                pressed={Number(width) === p.size.width && Number(height) === p.size.height}
+                onClick={() => {
+                  setWidth(String(p.size.width))
+                  setHeight(String(p.size.height))
+                }}
+              >
+                {p.label}
+              </Option>
+            ))}
+          </div>
+        </GroupRow>
+        <Row label="Width">
+          <UnitInput unit="m" step="0.1" min="0.5" value={width} onChange={(e) => setWidth(e.target.value)} />
+        </Row>
+        <Row label="Depth">
+          <UnitInput unit="m" step="0.1" min="0.5" value={height} onChange={(e) => setHeight(e.target.value)} />
+        </Row>
+        <GroupRow label="Angle">
+          <div className="flex items-center gap-1.5">
+            {ANGLE_PRESETS_DEG.map((deg) => (
+              <Option
+                key={deg}
+                pressed={Number(rotation) === deg}
+                onClick={() => setRotation(String(deg))}
+              >
+                {deg}°
+              </Option>
+            ))}
+            <UnitInput
+              unit="°"
+              step="any"
+              aria-label="Angle in degrees"
+              className="ml-auto w-20"
+              value={rotation}
+              onChange={(e) => setRotation(e.target.value)}
+            />
+          </div>
+        </GroupRow>
+        {sizeChanged && (
+          <button type="submit" disabled={saving} className={`${btn.primary} my-2 w-full`}>
+            Save size and angle
+          </button>
+        )}
+      </form>
+
+      <div className="mt-2">
+        <TextButton tone="danger" onClick={() => void handleDelete()}>
+          Delete bay
+        </TextButton>
+      </div>
+    </Section>
   )
 }

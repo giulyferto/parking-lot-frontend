@@ -25,8 +25,8 @@ export function LanePicker({
             aria-pressed={active}
             className={`rounded-lg border px-2 py-2 text-xs font-semibold transition-colors ${
               active
-                ? 'border-blue-200 bg-blue-50 text-blue-700'
-                : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                ? 'border-blue-600 bg-blue-50 text-blue-800'
+                : 'border-slate-300 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50'
             }`}
           >
             {lanes} {lanes === 1 ? 'lane' : 'lanes'}

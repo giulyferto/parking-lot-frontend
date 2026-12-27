@@ -122,7 +122,7 @@ export function ToolHint({ tool }: { tool: EditorTool }) {
       }`}
     >
       <div className="flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-xl border border-slate-200 bg-white/90 px-3 py-1.5 text-[11px] leading-snug text-slate-600 shadow-sm backdrop-blur">
-        <span className="font-mono font-semibold uppercase tracking-[0.14em] text-blue-700">
+        <span className="font-sign font-semibold text-blue-700">
           {label}
         </span>
         {steps.map((step, i) => (
@@ -141,7 +141,7 @@ function renderHintStep(step: string) {
     chunk === 'Enter' || chunk === 'Esc' ? (
       <kbd
         key={i}
-        className="rounded border border-slate-300 bg-slate-50 px-1 font-mono text-[10px] text-slate-500"
+        className="rounded border border-slate-300 bg-slate-50 px-1 font-sign text-[10px] text-slate-500"
       >
         {chunk}
       </kbd>

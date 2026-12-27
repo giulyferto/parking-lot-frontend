@@ -38,7 +38,7 @@ export function ParkingLotDetailPage() {
   }
 
   if (!lot) {
-    return <div className="px-8 py-8 font-mono text-xs uppercase tracking-[0.16em] text-slate-400">Loading…</div>
+    return <div className="px-8 py-8 font-sign text-xs text-slate-400">Loading…</div>
   }
 
   return (
@@ -58,7 +58,7 @@ export function ParkingLotDetailPage() {
             <li key={floor.id} className="flex items-center justify-between gap-4 px-4 py-3.5">
               <div className="min-w-0">
                 <p className="truncate font-medium text-slate-900">{floor.name}</p>
-                <p className="font-mono text-xs uppercase tracking-[0.14em] text-slate-400">
+                <p className="font-sign text-xs text-slate-400">
                   Level {floor.level}
                 </p>
               </div>

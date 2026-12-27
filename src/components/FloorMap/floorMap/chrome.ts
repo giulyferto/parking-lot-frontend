@@ -1,5 +1,5 @@
 import * as d3 from 'd3'
-import { SCALE_BAR_COLOR } from '../floorElementStyles'
+import { MAP_FONT, SCALE_BAR_COLOR } from '../floorElementStyles'
 import { niceScaleBarLength } from '../geometry'
 import type { ViewBox } from './types'
 
@@ -41,7 +41,7 @@ export function drawChrome(
     .attr('x', x0 + barUnits / 2)
     .attr('y', y0 - tick - font * 0.4)
     .attr('text-anchor', 'middle')
-    .attr('font-family', '"IBM Plex Mono", ui-monospace, monospace')
+    .attr('font-family', MAP_FONT)
     .attr('font-size', font)
     .attr('fill', SCALE_BAR_COLOR)
     .attr('stroke', 'rgba(255,255,255,0.85)')

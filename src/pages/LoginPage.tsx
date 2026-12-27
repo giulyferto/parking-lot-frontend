@@ -35,7 +35,7 @@ export function LoginPage() {
           <h1 className="mt-3 font-display text-2xl font-semibold tracking-tight text-white">
             Parking Lot Ops
           </h1>
-          <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.2em] text-blue-200/70">
+          <p className="mt-1 font-sign text-[13px] text-blue-200/70">
             Attendant sign-in
           </p>
         </div>

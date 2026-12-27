@@ -1,3 +1,4 @@
+import { VEHICLE_LABELS } from '../pages/admin/floorEditorPage/constants'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { checkIn, checkout } from '../api/sessions'
@@ -35,7 +36,7 @@ export function SpotActionPanel({ spot, session, onClose, onChanged }: SpotActio
         <div className="px-5 pb-3 pt-4">
           <div className="flex items-start justify-between">
             <div>
-              <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-slate-400">Bay</p>
+              <p className="font-sign text-xs text-slate-400">Bay</p>
               <h2 className="font-display text-xl font-semibold tracking-tight text-slate-900">
                 {spot.code}
               </h2>
@@ -56,8 +57,8 @@ export function SpotActionPanel({ spot, session, onClose, onChanged }: SpotActio
               style={{ backgroundColor: SPOT_COLORS[spot.status] }}
             />
             {STATUS_LABEL[spot.status]}
-            <span className="ml-1 font-mono text-[11px] uppercase tracking-[0.1em] text-slate-400">
-              {spot.vehicleType}
+            <span className="ml-1 font-sign text-[13px] text-slate-400">
+              {VEHICLE_LABELS[spot.vehicleType]}
             </span>
           </span>
         </div>
@@ -117,7 +118,7 @@ function CheckInForm({ spot, onChanged }: { spot: Spot; onChanged: () => void })
           autoFocus
           value={plateNumber}
           onChange={(e) => setPlateNumber(e.target.value.toUpperCase())}
-          className={`${field} text-center font-mono text-lg font-semibold tracking-[0.25em] uppercase`}
+          className={`${field} text-center font-sign tabular-nums text-lg font-semibold tracking-[0.12em] uppercase`}
           placeholder="AB123CD"
         />
       </div>
@@ -172,11 +173,11 @@ function CheckoutForm({ session, onChanged }: { session: ParkingSession; onChang
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="rounded-lg bg-slate-50 px-3 py-2.5 text-center">
-        <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-slate-400">Plate</p>
-        <p className="font-mono text-xl font-semibold tracking-[0.2em] text-slate-900">
+        <p className="font-sign text-xs text-slate-400">Plate</p>
+        <p className="font-sign tabular-nums text-xl font-semibold tracking-[0.12em] text-slate-900">
           {session.plateNumber}
         </p>
-        <p className="mt-1 font-mono text-[11px] text-slate-400">
+        <p className="mt-1 font-sign text-[11px] text-slate-400">
           In {new Date(session.checkInAt).toLocaleString()}
         </p>
       </div>

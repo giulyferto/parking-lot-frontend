@@ -59,6 +59,8 @@ export function gridStrokeOn(fill: string | undefined): string {
   const luma = 0.299 * c.r + 0.587 * c.g + 0.114 * c.b
   return luma < 128 ? GRID_STROKE_ON_DARK : GRID_STROKE_ON_LIGHT
 }
+/** Text on the plan - same face as --font-sign. */
+export const MAP_FONT = 'Overpass, "Public Sans", ui-sans-serif, sans-serif'
 export const SCALE_BAR_COLOR = '#0F172A'
 export const EDIT_HANDLE_FILL = '#2563EB'
 export const EDIT_HANDLE_RADIUS_PX = 4

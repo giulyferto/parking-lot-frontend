@@ -2,6 +2,7 @@ import * as d3 from 'd3'
 import type { Spot } from '../../../types'
 import { SPOT_COLORS, SPOT_LABEL_COLOR, SPOT_SELECTED_STROKE, SPOT_STROKE } from '../spotColors'
 import { bboxOfSpots, snapBoxMove, uprightTurn, type Point } from '../geometry'
+import { MAP_FONT } from '../floorElementStyles'
 import type { SelectionDrag } from './selection'
 
 export interface SpotsLayerCtx {
@@ -58,7 +59,7 @@ export function renderSpotsLayer(
     .attr('class', 'spot-label')
     .attr('text-anchor', 'middle')
     .attr('dominant-baseline', 'central')
-    .attr('font-family', '"IBM Plex Mono", ui-monospace, monospace')
+    .attr('font-family', MAP_FONT)
     .attr('font-weight', 600)
     .attr('fill', SPOT_LABEL_COLOR)
     .attr('stroke', 'rgba(255,255,255,0.85)')

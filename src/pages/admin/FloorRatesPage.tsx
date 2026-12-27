@@ -21,7 +21,7 @@ export function FloorRatesPage() {
   useEffect(() => reload(), [reload])
 
   if (!floor) {
-    return <div className="px-8 py-8 font-mono text-xs uppercase tracking-[0.16em] text-slate-400">Loading…</div>
+    return <div className="px-8 py-8 font-sign text-xs text-slate-400">Loading…</div>
   }
 
   return (
