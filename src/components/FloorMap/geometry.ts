@@ -49,6 +49,70 @@ export function polylineLength(coords: Point[]): number {
   return total
 }
 
+/** Degrees of turn per straight piece when an arc is flattened. */
+const ARC_STEP_RAD = (4 * Math.PI) / 180
+
+/**
+ * The polyline with every inner corner replaced by an arc of `radiusM`,
+ * flattened to short pieces so drawing, bbox and hit-testing share one shape.
+ * Where a stretch is too short for the radius, that corner's arc shrinks to
+ * fit: neighbouring corners share a stretch half and half.
+ */
+export function roundCorners(pts: Point[], radiusM: number): Point[] {
+  if (pts.length < 3 || !(radiusM > 0)) return pts
+  const out: Point[] = [pts[0]]
+  for (let i = 1; i < pts.length - 1; i++) {
+    const [a, b, c] = [pts[i - 1], pts[i], pts[i + 1]]
+    const inLen = distance(a, b)
+    const outLen = distance(b, c)
+    if (inLen < 1e-9 || outLen < 1e-9) continue
+    const u: Point = [(b[0] - a[0]) / inLen, (b[1] - a[1]) / inLen]
+    const v: Point = [(c[0] - b[0]) / outLen, (c[1] - b[1]) / outLen]
+    const turn = Math.atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1])
+    const half = Math.tan(Math.abs(turn) / 2)
+    // Straight on, or doubling back on itself: nothing to round.
+    if (Math.abs(turn) < 1e-3 || Math.abs(turn) > Math.PI - 1e-3) {
+      out.push(b)
+      continue
+    }
+    const cut = Math.min(
+      radiusM * half,
+      i === 1 ? inLen : inLen / 2,
+      i === pts.length - 2 ? outLen : outLen / 2,
+    )
+    const r = cut / half
+    const side = Math.sign(turn)
+    const start: Point = [b[0] - u[0] * cut, b[1] - u[1] * cut]
+    const center: Point = [start[0] - u[1] * side * r, start[1] + u[0] * side * r]
+    const from = Math.atan2(start[1] - center[1], start[0] - center[0])
+    const steps = Math.max(2, Math.ceil(Math.abs(turn) / ARC_STEP_RAD))
+    for (let s = 0; s <= steps; s++) {
+      const t = from + (turn * s) / steps
+      out.push([center[0] + Math.cos(t) * r, center[1] + Math.sin(t) * r])
+    }
+  }
+  out.push(pts[pts.length - 1])
+  return out
+}
+
+/** The polyline shifted sideways by `offsetM`, keeping its distance around bends. */
+export function offsetLine(pts: Point[], offsetM: number): Point[] {
+  const clean = pts.filter((p, i) => i === 0 || distance(p, pts[i - 1]) > 1e-6)
+  if (clean.length < 2) return clean
+  const normals = clean.slice(1).map((b, i): Point => {
+    const a = clean[i]
+    const len = distance(a, b)
+    return [-(b[1] - a[1]) / len, (b[0] - a[0]) / len]
+  })
+  return clean.map((p, i) => {
+    const m = normals[Math.max(i - 1, 0)]
+    const n = normals[Math.min(i, normals.length - 1)]
+    // Miter: longer at a bend, capped so a near U-turn doesn't shoot off.
+    const scale = offsetM / Math.max(1 + m[0] * n[0] + m[1] * n[1], 0.25)
+    return [p[0] + (m[0] + n[0]) * scale, p[1] + (m[1] + n[1]) * scale]
+  })
+}
+
 /** Absolute area of an implicitly-closed ring (shoelace). */
 export function polygonArea(ring: Point[]): number {
   if (ring.length < 3) return 0
@@ -199,6 +263,12 @@ export function setVertex(g: Geometry, i: number, p: Point): Geometry {
   return g.type === 'Polygon'
     ? { type: 'Polygon', coordinates: next }
     : { type: 'LineString', coordinates: next }
+}
+
+/** Adds a vertex to a polyline between vertices `i` and `i + 1`. */
+export function insertVertex(g: Geometry, i: number, p: Point): Geometry {
+  if (g.type !== 'LineString') return g
+  return { type: 'LineString', coordinates: g.coordinates.toSpliced(i + 1, 0, p) }
 }
 
 export function minVertices(g: Geometry): number {

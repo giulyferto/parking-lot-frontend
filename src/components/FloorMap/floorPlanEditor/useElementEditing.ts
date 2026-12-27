@@ -3,6 +3,7 @@ import type { FloorElement, FloorElementStyle } from '../../../types'
 import type { FloorElementPatch } from '../../../api/floorElements'
 import {
   closestPointOnPath,
+  insertVertex,
   removeVertex as removeGeomVertex,
   setVertex,
   translateGeometry,
@@ -55,6 +56,15 @@ export function useElementEditing(args: UseElementEditingArgs) {
     [elements, onUpdate, snapVertex],
   )
 
+  const endVertexInsert = useCallback(
+    (id: string, segmentIndex: number, worldRaw: Point) => {
+      const el = elements.find((e) => e.id === id)
+      if (!el) return
+      onUpdate(id, { geometry: insertVertex(el.geometry, segmentIndex, snapVertex(el, worldRaw)) })
+    },
+    [elements, onUpdate, snapVertex],
+  )
+
   const removeVertex = useCallback(
     (vertexIndex: number) => {
       if (!selectedElement) return
@@ -92,6 +102,7 @@ export function useElementEditing(args: UseElementEditingArgs) {
     endElementDrag,
     snapVertex,
     endVertexDrag,
+    endVertexInsert,
     removeVertex,
     updateSelectedStyle,
     deleteSelected,

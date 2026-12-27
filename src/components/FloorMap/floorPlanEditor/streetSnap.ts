@@ -7,20 +7,35 @@ const GUIDE_TOLERANCE_RAD = (6 * Math.PI) / 180
 const roundTo = (v: number, step: number) => Math.round(v / step) * step
 
 /**
- * Where a click with the street tool lands. A street is one straight stretch,
- * so once it has a start it locks onto horizontal, vertical, or the direction
- * of a perimeter side when it nearly follows one. The tolerance is an angle,
- * not a distance, so long streets straighten as easily as short ones.
+ * Where a click with the street tool lands. Each stretch locks onto horizontal,
+ * vertical, the direction of a perimeter side, or square to the stretch before
+ * it when it nearly follows one. The tolerance is an angle, not a distance, so
+ * long streets straighten as easily as short ones.
  */
 export function snapStreetPoint(
   raw: Point,
-  { anchor, ring, gridStepM }: { anchor: Point | null; ring: Point[] | null; gridStepM: number },
+  {
+    anchor,
+    previous,
+    ring,
+    gridStepM,
+    stillM,
+  }: {
+    /** The last point placed. */
+    anchor: Point | null
+    /** The one before it, if any. */
+    previous: Point | null
+    ring: Point[] | null
+    gridStepM: number
+    /** Closer than this to `anchor` counts as the same spot, so a double-click adds no point. */
+    stillM: number
+  },
 ): Point {
   if (!anchor) return snapToGrid(raw, gridStepM)
   const dx = raw[0] - anchor[0]
   const dy = raw[1] - anchor[1]
   const len = Math.hypot(dx, dy)
-  if (len < 1e-9) return raw
+  if (len <= Math.max(stillM, 1e-9)) return anchor
 
   const guides: Point[] = [
     [1, 0],
@@ -31,6 +46,13 @@ export function snapStreetPoint(
     const side = distance(a, b)
     if (side > 1e-6) guides.push([(b[0] - a[0]) / side, (b[1] - a[1]) / side])
   })
+
+  if (previous && distance(previous, anchor) > 1e-6) {
+    const d = distance(previous, anchor)
+    const ux = (anchor[0] - previous[0]) / d
+    const uy = (anchor[1] - previous[1]) / d
+    guides.push([ux, uy], [-uy, ux])
+  }
 
   let guide: Point | null = null
   let best = GUIDE_TOLERANCE_RAD

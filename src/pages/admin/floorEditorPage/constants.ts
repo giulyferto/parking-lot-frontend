@@ -24,7 +24,7 @@ export const TOOL_HINT: Record<EditorTool, string> = {
   select: '',
   boundary: 'Click each corner · click the first point or press Enter to close · Esc cancels',
   wall: 'Click both ends of a wall — it sticks to the boundary and other walls · keep clicking to chain the next one · closing the loop finishes · Esc stops',
-  street: 'Click where the street starts, then where it ends · Esc cancels',
+  street: 'Click the start, each corner and the end · double-click or press Enter to finish · Esc cancels',
   column: 'Click to drop a column',
   entrance: 'Draw the boundary first · then click the two ends of the opening — it snaps onto the wall',
   spotRow: 'Click the two ends of the row along the aisle · Esc cancels',

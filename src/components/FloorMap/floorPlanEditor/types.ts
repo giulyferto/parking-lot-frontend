@@ -1,5 +1,6 @@
 import type { ColumnShape, FloorElement, FloorElementKind, FloorElementStyle } from '../../../types'
 import type { FloorElementInput, FloorElementPatch } from '../../../api/floorElements'
+import { STREET_LANE_WIDTH_M } from '../floorElementStyles'
 import type { Point } from '../geometry'
 import type { WallSnap } from './wallSnap'
 
@@ -38,7 +39,24 @@ export interface ColumnSetup {
 
 /** What the next street drawn by the `street` tool looks like. */
 export interface StreetSetup {
-  widthM: number
+  lanes: number
+  /** Total width; null = suggested from the number of lanes. */
+  widthM: number | null
+  /** Curve radius along the centerline; null = same as the width. */
+  radiusM: number | null
+}
+
+export function streetSetupWidth({ lanes, widthM }: StreetSetup): number {
+  return widthM && widthM > 0 ? widthM : lanes * STREET_LANE_WIDTH_M
+}
+
+/** The style a street drawn with this setup is saved (and previewed) with. */
+export function streetSetupStyle(setup: StreetSetup): FloorElementStyle {
+  return {
+    lanes: setup.lanes,
+    widthM: streetSetupWidth(setup),
+    ...(setup.radiusM != null && { radiusM: setup.radiusM }),
+  }
 }
 
 export type DraftState =
@@ -96,6 +114,8 @@ export interface FloorPlanEditorBag {
   snapVertex: (el: FloorElement, worldRaw: Point) => Point
   /** Commit a single-vertex move (drag end). */
   endVertexDrag: (id: string, vertexIndex: number, world: Point) => void
+  /** Commit a new vertex dragged out of the stretch between `segmentIndex` and the next vertex. */
+  endVertexInsert: (id: string, segmentIndex: number, world: Point) => void
   /** Commit a ruler endpoint move (drag end). */
   moveRulerEnd: (which: 0 | 1, world: Point) => void
   commitCalibration: (actualLengthM: number) => void

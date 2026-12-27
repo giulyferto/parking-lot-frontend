@@ -5,11 +5,11 @@ import {
   EDIT_HANDLE_RADIUS_PX,
   RUBBER_BAND_STROKE,
   RULER_STROKE,
-  STREET_DEFAULT_WIDTH_M,
   WALL_MAGNET_PX,
 } from '../floorElementStyles'
-import { distance, formatMeters, setVertex, snapToGrid, type Point } from '../geometry'
+import { distance, formatMeters, insertVertex, setVertex, snapToGrid, type Point } from '../geometry'
 import { renderElement } from '../floorElements'
+import { streetSetupStyle, streetSetupWidth } from '../floorPlanEditor/types'
 import type { FloorPlanEditorBag } from '../useFloorPlanEditor'
 import type { SpotRowToolBag } from '../useSpotRowTool'
 import { SPOT_SELECTED_STROKE } from '../spotColors'
@@ -46,16 +46,18 @@ export function drawOverlay(
   // Ghost of the street at its real width. Before the first click there's no
   // direction yet, so a disc shows how wide it will be.
   if (editor.tool === 'street' && cursor) {
-    const widthM = editor.streetSetup.widthM > 0 ? editor.streetSetup.widthM : STREET_DEFAULT_WIDTH_M
+    const widthM = streetSetupWidth(editor.streetSetup)
     const end = editor.snapDraftPoint(cursor, magnetM)
-    const start = d?.mode === 'shape' ? d.vertices[0] : undefined
-    if (start && distance(start, end) > 1e-4) {
+    const placed = d?.mode === 'shape' ? d.vertices : []
+    const last = placed[placed.length - 1]
+    const line = last && distance(last, end) < 1e-4 ? placed : [...placed, end]
+    if (line.length >= 2) {
       const ghost: FloorElement = {
         id: 'street-ghost',
         floorId: '',
         kind: 'STREET',
-        geometry: { type: 'LineString', coordinates: [start, end] },
-        style: { widthM },
+        geometry: { type: 'LineString', coordinates: line },
+        style: streetSetupStyle(editor.streetSetup),
       }
       overlay
         .selectAll<SVGGElement, FloorElement>('g.ghost')
@@ -218,6 +220,7 @@ export function drawOverlay(
       })
       .on('drag', function (event, h) {
         vertexMoved = true
+        overlay.selectAll('circle.mv').attr('display', 'none')
         const p = editor.snapVertex(sel, [event.x, event.y])
         d3.select(this).attr('cx', p[0]).attr('cy', p[1])
         renderLive(setVertex(sel.geometry, isPoint ? 0 : h.i, p))
@@ -227,6 +230,49 @@ export function drawOverlay(
         if (vertexMoved) editor.endVertexDrag(sel.id, isPoint ? 0 : h.i, [event.x, event.y])
       })
     handles.call(vertexDrag)
+
+    // Streets bend: dragging the middle of a stretch pulls out a new corner.
+    if (sel.kind === 'STREET' && sel.geometry.type === 'LineString') {
+      const mids = coords.slice(1).map((c, i) => ({
+        p: [(coords[i][0] + c[0]) / 2, (coords[i][1] + c[1]) / 2] as Point,
+        i,
+      }))
+      let midMoved = false
+      const midDrag = d3
+        .drag<SVGCircleElement, { p: Point; i: number }>()
+        .container(dragContainer)
+        .on('start', (event) => {
+          event.sourceEvent.stopPropagation()
+          midMoved = false
+        })
+        .on('drag', function (event, h) {
+          midMoved = true
+          const p = editor.snapVertex(sel, [event.x, event.y])
+          d3.select(this).attr('cx', p[0]).attr('cy', p[1])
+          renderLive(insertVertex(sel.geometry, h.i, p))
+        })
+        .on('end', (event, h) => {
+          if (midMoved) editor.endVertexInsert(sel.id, h.i, [event.x, event.y])
+        })
+      overlay
+        .selectAll<SVGCircleElement, { p: Point; i: number }>('circle.mv')
+        .data(mids)
+        .enter()
+        .append('circle')
+        .attr('class', 'sv mv')
+        .attr('data-element', sel.id)
+        .attr('cx', (h) => h.p[0])
+        .attr('cy', (h) => h.p[1])
+        .attr('r', handleR)
+        .attr('fill', EDIT_HANDLE_FILL)
+        .attr('fill-opacity', 0.45)
+        .attr('stroke', '#fff')
+        .attr('stroke-width', 1.5)
+        .style('vector-effect', 'non-scaling-stroke')
+        .style('pointer-events', 'all')
+        .style('cursor', 'pointer')
+        .call(midDrag)
+    }
   }
 
   if (d?.mode === 'ruler') {

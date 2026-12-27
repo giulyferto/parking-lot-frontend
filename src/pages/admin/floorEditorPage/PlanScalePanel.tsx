@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { COLUMN_DEFAULT_RADIUS_M, ELEMENT_LABELS } from '../../../components/FloorMap/floorElementStyles'
+import { streetLanes, streetRadius } from '../../../components/FloorMap/floorElements'
 import { geometrySummary, minVertices } from '../../../components/FloorMap/geometry'
 import type { FloorPlanEditorBag } from '../../../components/FloorMap/useFloorPlanEditor'
 import { Eyebrow } from '../../../components/ui'
@@ -7,6 +8,7 @@ import { btn, field } from '../../../components/styles'
 import type { FloorElement } from '../../../types'
 import { microLabel } from './styles'
 import { ColumnShapePicker } from './ColumnSetupPopover'
+import { LanePicker } from './StreetSetupPopover'
 import { columnSizeLabel } from './constants'
 
 export function PlanScalePanel({
@@ -220,6 +222,15 @@ function SelectedElementEditor({
             className="h-8 w-12 rounded border border-slate-200"
           />
         </label>
+        {isStreet && (
+          <div className="w-full">
+            <span className={microLabel}>Lanes</span>
+            <LanePicker
+              value={streetLanes(element)}
+              onChange={(lanes) => editor.updateSelectedStyle({ lanes })}
+            />
+          </div>
+        )}
         {(isStreet || isBoundary) && (
           <label className="block">
             <span className={microLabel}>{isBoundary ? 'Wall thickness (m)' : 'Street width (m)'}</span>
@@ -231,6 +242,25 @@ function SelectedElementEditor({
               onBlur={(e) =>
                 e.target.value && editor.updateSelectedStyle({ widthM: Number(e.target.value) })
               }
+              className={`${field} w-24 px-2 py-1.5`}
+            />
+          </label>
+        )}
+        {isStreet && coords.length > 2 && (
+          <label className="block">
+            <span className={microLabel}>Curve radius (m)</span>
+            <input
+              key={streetRadius(element)}
+              type="number"
+              min="0"
+              step="0.5"
+              defaultValue={streetRadius(element)}
+              onBlur={(e) => {
+                const radiusM = Number(e.target.value)
+                if (e.target.value && radiusM >= 0 && radiusM !== streetRadius(element)) {
+                  editor.updateSelectedStyle({ radiusM })
+                }
+              }}
               className={`${field} w-24 px-2 py-1.5`}
             />
           </label>

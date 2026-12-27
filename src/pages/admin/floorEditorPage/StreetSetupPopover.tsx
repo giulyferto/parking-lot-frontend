@@ -1,18 +1,46 @@
 import type { FloorPlanEditorBag } from '../../../components/FloorMap/useFloorPlanEditor'
+import { streetSetupWidth } from '../../../components/FloorMap/floorPlanEditor/types'
 import { Eyebrow } from '../../../components/ui'
 import { btn, field } from '../../../components/styles'
 import { microLabel } from './styles'
 
-const WIDTH_PRESETS: Array<[string, number]> = [
-  ['1 lane', 3.5],
-  ['2 lanes', 7],
-  ['3 lanes', 10.5],
-]
+const LANE_OPTIONS = [1, 2, 3]
+
+export function LanePicker({
+  value,
+  onChange,
+}: {
+  value: number
+  onChange: (lanes: number) => void
+}) {
+  return (
+    <div className="grid grid-cols-3 gap-2">
+      {LANE_OPTIONS.map((lanes) => {
+        const active = value === lanes
+        return (
+          <button
+            key={lanes}
+            type="button"
+            onClick={() => onChange(lanes)}
+            aria-pressed={active}
+            className={`rounded-lg border px-2 py-2 text-xs font-semibold transition-colors ${
+              active
+                ? 'border-blue-200 bg-blue-50 text-blue-700'
+                : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+            }`}
+          >
+            {lanes} {lanes === 1 ? 'lane' : 'lanes'}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
 
 /**
- * The street tool's width, asked up front as a popover anchored to the toolbar
- * button (like ColumnSetupPopover) so the preview on the map is already the
- * real size. Kept for the next street until it's changed.
+ * The street tool's lanes, width and curve radius, asked up front as a popover
+ * anchored to the toolbar button (like ColumnSetupPopover) so the preview on
+ * the map is already the real size. Kept for the next street until changed.
  */
 export function StreetSetupPopover({
   editor,
@@ -21,7 +49,9 @@ export function StreetSetupPopover({
   editor: FloorPlanEditorBag
   onClose: () => void
 }) {
-  const { widthM } = editor.streetSetup
+  const { lanes, widthM, radiusM } = editor.streetSetup
+  // An empty field means "auto"; its placeholder shows the value that will be used.
+  const parse = (raw: string) => (raw === '' ? null : Math.max(0, Number(raw)))
 
   return (
     <>
@@ -40,36 +70,33 @@ export function StreetSetupPopover({
         </div>
 
         <div className="space-y-3 text-sm text-slate-600">
-          <div className="grid grid-cols-3 gap-2">
-            {WIDTH_PRESETS.map(([label, preset]) => {
-              const active = widthM === preset
-              return (
-                <button
-                  key={label}
-                  type="button"
-                  onClick={() => editor.setStreetSetup({ widthM: preset })}
-                  aria-pressed={active}
-                  className={`rounded-lg border px-2 py-2 text-xs font-semibold transition-colors ${
-                    active
-                      ? 'border-blue-200 bg-blue-50 text-blue-700'
-                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                  }`}
-                >
-                  {label}
-                  <span className="block font-mono text-[10px] font-normal">{preset} m</span>
-                </button>
-              )
-            })}
+          <div>
+            <span className={microLabel}>Lanes</span>
+            <LanePicker value={lanes} onChange={(n) => editor.setStreetSetup({ lanes: n })} />
           </div>
 
           <label className="block">
-            <span className={microLabel}>Width (m)</span>
+            <span className={microLabel}>Total width (m)</span>
             <input
               type="number"
-              min="1"
+              min="0.5"
               step="0.5"
-              value={widthM || ''}
-              onChange={(e) => editor.setStreetSetup({ widthM: Number(e.target.value) || 0 })}
+              value={widthM ?? ''}
+              placeholder={`Auto (${streetSetupWidth({ lanes, widthM: null, radiusM })})`}
+              onChange={(e) => editor.setStreetSetup({ widthM: parse(e.target.value) })}
+              className={`${field} px-2 py-1.5`}
+            />
+          </label>
+
+          <label className="block">
+            <span className={microLabel}>Curve radius (m)</span>
+            <input
+              type="number"
+              min="0"
+              step="0.5"
+              value={radiusM ?? ''}
+              placeholder={`Auto (${streetSetupWidth(editor.streetSetup)})`}
+              onChange={(e) => editor.setStreetSetup({ radiusM: parse(e.target.value) })}
               className={`${field} px-2 py-1.5`}
             />
           </label>

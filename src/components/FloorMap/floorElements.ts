@@ -5,7 +5,9 @@ import {
   bboxesIntersect,
   distance,
   formatMeters,
+  offsetLine,
   polygonCentroid,
+  roundCorners,
   type Bbox,
   type Point,
 } from './geometry'
@@ -17,9 +19,9 @@ import {
   ELEMENT_DASH,
   ELEMENT_STROKE_WIDTH,
   FILL_GRID_PATTERN_ID,
-  STREET_CENTERLINE_MIN_WIDTH_M,
   STREET_DEFAULT_WIDTH_M,
   STREET_EDGE_M,
+  STREET_TWO_LANE_MIN_WIDTH_M,
 } from './floorElementStyles'
 
 export interface RenderContext {
@@ -50,10 +52,28 @@ function streetWidth(el: FloorElement): number {
   return el.style?.widthM ?? STREET_DEFAULT_WIDTH_M
 }
 
+export function streetLanes(el: FloorElement): number {
+  return el.style?.lanes ?? (streetWidth(el) >= STREET_TWO_LANE_MIN_WIDTH_M ? 2 : 1)
+}
+
+/** Radius of a street's curves, along its centerline; by default as wide as the street. */
+export function streetRadius(el: FloorElement): number {
+  return el.style?.radiusM ?? streetWidth(el)
+}
+
+/** An element's line as drawn: a street's corners are rounded, the rest is its geometry. */
+function linePoints(el: FloorElement): Point[] {
+  const g = el.geometry
+  if (g.type === 'Point') return [g.coordinates]
+  return el.kind === 'STREET' && g.type === 'LineString'
+    ? roundCorners(g.coordinates, streetRadius(el))
+    : g.coordinates
+}
+
 /** Extent as drawn: streets reach half their width past their centerline. */
 export function bboxOfElement(el: FloorElement): Bbox {
-  const box = bboxOfGeometry(el.geometry)
-  if (el.kind !== 'STREET') return box
+  if (el.kind !== 'STREET') return bboxOfGeometry(el.geometry)
+  const box = bboxOfGeometry({ type: 'LineString', coordinates: linePoints(el) })
   const half = streetWidth(el) / 2
   return {
     minX: box.minX - half,
@@ -172,9 +192,9 @@ export function renderElement(
       if (el.kind === 'STREET') {
         // Flat-ended asphalt exactly `w` wide, edge lines included.
         const w = streetWidth(el)
-        const d = pathDForGeometry(geom, false)
-        const band = (color: string, widthM: number) =>
-          addPath(d, {
+        const line = linePoints(el)
+        const band = (color: string, widthM: number, pts = line) =>
+          addPath(pathDForGeometry({ type: 'LineString', coordinates: pts }, false), {
             fill: 'none',
             stroke: color,
             'stroke-width': widthM,
@@ -183,7 +203,10 @@ export function renderElement(
           }).style('vector-effect', null)
         band(stroke, w)
         band(fill === 'none' ? colors.fill : fill, Math.max(w - STREET_EDGE_M * 2, w * 0.5))
-        if (w >= STREET_CENTERLINE_MIN_WIDTH_M) band('#FFFFFF', 0.15).attr('stroke-dasharray', dash)
+        const lanes = streetLanes(el)
+        for (let i = 1; i < lanes; i++) {
+          band('#FFFFFF', 0.15, offsetLine(line, (i / lanes - 0.5) * w)).attr('stroke-dasharray', dash)
+        }
       } else if (el.kind === 'ENTRANCE') {
         // A real-plan opening in the perimeter wall: a thin rectangle spanning
         // that stretch of the boundary (strokes finer than the wall), the wall
@@ -335,7 +358,7 @@ export function elementHitTest(
       }
     } else if (g.type === 'LineString') {
       const tol = el.kind === 'STREET' ? Math.max(tolM, streetWidth(el) / 2) : tolM
-      if (distToPolyline(world, g.coordinates) <= tol) return el
+      if (distToPolyline(world, linePoints(el)) <= tol) return el
     } else {
       const r = Math.max(tolM, (el.style?.radiusM ?? COLUMN_DEFAULT_RADIUS_M) + tolM)
       const dx = world[0] - g.coordinates[0]
@@ -390,7 +413,7 @@ export function elementsInBox(elements: FloorElement[], box: Bbox): FloorElement
       const [x, y] = g.coordinates
       return bboxesIntersect({ minX: x - r, minY: y - r, maxX: x + r, maxY: y + r }, box)
     }
-    if (g.type === 'LineString') return pathTouchesBox(g.coordinates, box)
+    if (g.type === 'LineString') return pathTouchesBox(linePoints(el), box)
     return (
       pathTouchesBox([...g.coordinates, g.coordinates[0]], box) ||
       pointInRing([box.minX, box.minY], g.coordinates)

@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { minVertices } from './geometry'
-import { COLUMN_DEFAULT_RADIUS_M, STREET_DEFAULT_WIDTH_M } from './floorElementStyles'
+import { COLUMN_DEFAULT_RADIUS_M } from './floorElementStyles'
 import {
   type ColumnSetup,
   type DraftState,
@@ -38,7 +38,11 @@ export function useFloorPlanEditor(opts: UseFloorPlanEditorOptions): FloorPlanEd
     setColumnSetupState((prev) => ({ ...prev, ...patch }))
   }, [])
 
-  const [streetSetup, setStreetSetupState] = useState<StreetSetup>({ widthM: STREET_DEFAULT_WIDTH_M })
+  const [streetSetup, setStreetSetupState] = useState<StreetSetup>({
+    lanes: 2,
+    widthM: null,
+    radiusM: null,
+  })
   const setStreetSetup = useCallback((patch: Partial<StreetSetup>) => {
     setStreetSetupState((prev) => ({ ...prev, ...patch }))
   }, [])
@@ -89,6 +93,7 @@ export function useFloorPlanEditor(opts: UseFloorPlanEditorOptions): FloorPlanEd
     endElementDrag,
     snapVertex,
     endVertexDrag,
+    endVertexInsert,
     removeVertex,
     updateSelectedStyle,
     deleteSelected,
@@ -143,6 +148,7 @@ export function useFloorPlanEditor(opts: UseFloorPlanEditorOptions): FloorPlanEd
       endElementDrag,
       snapVertex,
       endVertexDrag,
+      endVertexInsert,
       moveRulerEnd,
       commitCalibration,
       removeVertex,
@@ -174,6 +180,7 @@ export function useFloorPlanEditor(opts: UseFloorPlanEditorOptions): FloorPlanEd
       endElementDrag,
       snapVertex,
       endVertexDrag,
+      endVertexInsert,
       moveRulerEnd,
       commitCalibration,
       removeVertex,

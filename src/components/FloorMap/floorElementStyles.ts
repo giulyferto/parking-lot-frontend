@@ -44,7 +44,8 @@ export const ELEMENT_LABELS: Record<FloorElementKind, string> = {
 export const BOUNDARY_WALL_THICKNESS_M = 0.3 // exterior perimeter wall poché band width
 export const STREET_DEFAULT_WIDTH_M = 7
 export const STREET_EDGE_M = 0.15 // edge line, drawn inside the street's width
-export const STREET_CENTERLINE_MIN_WIDTH_M = 5 // narrower streets are a single lane
+export const STREET_LANE_WIDTH_M = 3.5 // suggested width per lane
+export const STREET_TWO_LANE_MIN_WIDTH_M = 5 // streets without style.lanes count as two lanes from here
 export const COLUMN_DEFAULT_RADIUS_M = 0.3
 
 // Editor / map chrome.
