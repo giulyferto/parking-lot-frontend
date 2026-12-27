@@ -11,9 +11,11 @@ export interface ElementsLayerCtx {
   boundary?: FloorElement
   selection: SelectionDrag
   onElementClick?: (element: FloorElement, event: MouseEvent) => void
+  /** An unselected element started moving. */
+  onElementDragStart?: (element: FloorElement) => void
 }
 
-type DragNode = SVGGElement & { __dx?: number; __dy?: number; __grouped?: boolean }
+type DragNode = SVGGElement & { __dx?: number; __dy?: number; __grouped?: boolean; __moved?: boolean }
 
 export function renderElementsLayer(
   viewport: d3.Selection<SVGGElement, unknown, null, undefined>,
@@ -21,7 +23,7 @@ export function renderElementsLayer(
   els: FloorElement[],
   ctx: ElementsLayerCtx,
 ): void {
-  const { effectivePxPerMeter, editor, boundary, selection, onElementClick } = ctx
+  const { effectivePxPerMeter, editor, boundary, selection, onElementClick, onElementDragStart } = ctx
   const elJoin = viewport
     .select<SVGGElement>('g.elements')
     .selectAll<SVGGElement, FloorElement>('g.element')
@@ -59,11 +61,17 @@ export function renderElementsLayer(
         const node = this as DragNode
         node.__dx = 0
         node.__dy = 0
+        node.__moved = false
         node.__grouped = selection.isGroupMember(d.id)
         if (node.__grouped) selection.setDragging(true)
       })
       .on('drag', function (event, d) {
         const node = this as DragNode
+        if (!node.__moved) {
+          node.__moved = true
+          const selected = d.id === editor.selectedElementId || selection.elementIds.has(d.id)
+          if (!selected) onElementDragStart?.(d)
+        }
         const dx = (node.__dx ?? 0) + event.dx
         const dy = (node.__dy ?? 0) + event.dy
         // Keep the raw offset; snapping it would swallow slow drags.
@@ -71,7 +79,14 @@ export function renderElementsLayer(
         node.__dy = dy
         const [sx, sy] = snapped(d, dx, dy)
         if (node.__grouped) selection.preview(sx, sy)
-        else d3.select(this).attr('transform', `translate(${sx},${sy})`)
+        else {
+          d3.select(this).attr('transform', `translate(${sx},${sy})`)
+          // The vertex handles live in the overlay, not in this node. Matched by
+          // id because the selection may have changed when this drag started.
+          viewport
+            .selectAll(`g.overlay circle.sv[data-element="${d.id}"]`)
+            .attr('transform', `translate(${sx},${sy})`)
+        }
       })
       .on('end', function (_event, d) {
         const node = this as DragNode

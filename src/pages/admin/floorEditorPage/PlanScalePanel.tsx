@@ -168,7 +168,7 @@ function SelectedElementEditor({
       ? [element.geometry.coordinates]
       : element.geometry.coordinates
   const removable = coords.length > minVertices(element.geometry)
-  const isLane = element.kind === 'DRIVE_LANE' || element.kind === 'STREET'
+  const isStreet = element.kind === 'STREET'
   const isBoundary = element.kind === 'BOUNDARY'
 
   // Closing the panel with the picker still focused doesn't fire its blur.
@@ -220,9 +220,9 @@ function SelectedElementEditor({
             className="h-8 w-12 rounded border border-slate-200"
           />
         </label>
-        {(isLane || isBoundary) && (
+        {(isStreet || isBoundary) && (
           <label className="block">
-            <span className={microLabel}>{isBoundary ? 'Wall thickness (m)' : 'Lane width (m)'}</span>
+            <span className={microLabel}>{isBoundary ? 'Wall thickness (m)' : 'Street width (m)'}</span>
             <input
               type="number"
               min={isBoundary ? '0.1' : '0.5'}

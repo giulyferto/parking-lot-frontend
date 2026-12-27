@@ -1,0 +1,55 @@
+import { distance, snapToGrid, type Point } from '../geometry'
+import { LENGTH_SNAP_M } from './types'
+
+/** How far off a guide the pointer may be, seen from the street's start, and still follow it. */
+const GUIDE_TOLERANCE_RAD = (6 * Math.PI) / 180
+
+const roundTo = (v: number, step: number) => Math.round(v / step) * step
+
+/**
+ * Where a click with the street tool lands. A street is one straight stretch,
+ * so once it has a start it locks onto horizontal, vertical, or the direction
+ * of a perimeter side when it nearly follows one. The tolerance is an angle,
+ * not a distance, so long streets straighten as easily as short ones.
+ */
+export function snapStreetPoint(
+  raw: Point,
+  { anchor, ring, gridStepM }: { anchor: Point | null; ring: Point[] | null; gridStepM: number },
+): Point {
+  if (!anchor) return snapToGrid(raw, gridStepM)
+  const dx = raw[0] - anchor[0]
+  const dy = raw[1] - anchor[1]
+  const len = Math.hypot(dx, dy)
+  if (len < 1e-9) return raw
+
+  const guides: Point[] = [
+    [1, 0],
+    [0, 1],
+  ]
+  ring?.forEach((a, i) => {
+    const b = ring[(i + 1) % ring.length]
+    const side = distance(a, b)
+    if (side > 1e-6) guides.push([(b[0] - a[0]) / side, (b[1] - a[1]) / side])
+  })
+
+  let guide: Point | null = null
+  let best = GUIDE_TOLERANCE_RAD
+  for (const g of guides) {
+    const off = Math.asin(Math.min(1, Math.abs(dx * g[1] - dy * g[0]) / len))
+    if (off < best) {
+      best = off
+      guide = g
+    }
+  }
+
+  if (!guide) {
+    if (gridStepM > 0) return snapToGrid(raw, gridStepM)
+    const scale = roundTo(len, LENGTH_SNAP_M) / len
+    return [anchor[0] + dx * scale, anchor[1] + dy * scale]
+  }
+  const [gx, gy] = guide
+  if (gridStepM > 0 && gy === 0) return [roundTo(raw[0], gridStepM), anchor[1]]
+  if (gridStepM > 0 && gx === 0) return [anchor[0], roundTo(raw[1], gridStepM)]
+  const t = roundTo(dx * gx + dy * gy, LENGTH_SNAP_M)
+  return [anchor[0] + gx * t, anchor[1] + gy * t]
+}

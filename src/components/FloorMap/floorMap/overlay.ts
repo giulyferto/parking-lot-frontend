@@ -5,6 +5,7 @@ import {
   EDIT_HANDLE_RADIUS_PX,
   RUBBER_BAND_STROKE,
   RULER_STROKE,
+  STREET_DEFAULT_WIDTH_M,
   WALL_MAGNET_PX,
 } from '../floorElementStyles'
 import { distance, formatMeters, setVertex, snapToGrid, type Point } from '../geometry'
@@ -41,6 +42,56 @@ export function drawOverlay(
   const handleR = pxToMeters(EDIT_HANDLE_RADIUS_PX, k)
   const magnetM = pxToMeters(WALL_MAGNET_PX, k)
   const d = editor.draft
+
+  // Ghost of the street at its real width. Before the first click there's no
+  // direction yet, so a disc shows how wide it will be.
+  if (editor.tool === 'street' && cursor) {
+    const widthM = editor.streetSetup.widthM > 0 ? editor.streetSetup.widthM : STREET_DEFAULT_WIDTH_M
+    const end = editor.snapDraftPoint(cursor, magnetM)
+    const start = d?.mode === 'shape' ? d.vertices[0] : undefined
+    if (start && distance(start, end) > 1e-4) {
+      const ghost: FloorElement = {
+        id: 'street-ghost',
+        floorId: '',
+        kind: 'STREET',
+        geometry: { type: 'LineString', coordinates: [start, end] },
+        style: { widthM },
+      }
+      overlay
+        .selectAll<SVGGElement, FloorElement>('g.ghost')
+        .data([ghost])
+        .join('g')
+        .attr('class', 'ghost')
+        .attr('opacity', 0.65)
+        .call(renderElement, { effectivePxPerMeter: viewToPx * k, interactive: false })
+    } else {
+      overlay
+        .append('circle')
+        .attr('cx', end[0])
+        .attr('cy', end[1])
+        .attr('r', widthM / 2)
+        .attr('fill', 'rgba(100,116,139,0.25)')
+        .attr('stroke', RUBBER_BAND_STROKE)
+        .attr('stroke-width', 1.5)
+        .attr('stroke-dasharray', '4 3')
+        .style('vector-effect', 'non-scaling-stroke')
+      const font = pxToMeters(12, k)
+      overlay
+        .append('text')
+        .attr('x', end[0])
+        .attr('y', end[1] + widthM / 2 + font * 1.1)
+        .attr('text-anchor', 'middle')
+        .attr('dominant-baseline', 'central')
+        .attr('font-family', '"IBM Plex Mono", ui-monospace, monospace')
+        .attr('font-size', font)
+        .attr('font-weight', 700)
+        .attr('fill', RUBBER_BAND_STROKE)
+        .attr('stroke', 'rgba(255,255,255,0.9)')
+        .attr('stroke-width', font * 0.24)
+        .style('paint-order', 'stroke')
+        .text(`${formatMeters(widthM)} wide`)
+    }
+  }
 
   if (d?.mode === 'shape') {
     const cur = cursor ? editor.snapDraftPoint(cursor, magnetM) : null
@@ -135,6 +186,7 @@ export function drawOverlay(
       .enter()
       .append('circle')
       .attr('class', 'sv')
+      .attr('data-element', sel.id)
       .attr('cx', (h) => h.c[0])
       .attr('cy', (h) => h.c[1])
       .attr('r', handleR * 1.15)

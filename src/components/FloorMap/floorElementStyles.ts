@@ -11,8 +11,7 @@ export const ELEMENT_COLORS: Record<FloorElementKind, { fill: string; stroke: st
   BOUNDARY: { fill: 'none', stroke: '#0F172A' }, // slate-900 poché - drawn as a solid wall band (BOUNDARY_WALL_THICKNESS_M), like an exterior wall on a real plan
   COLUMN: { fill: '#334155', stroke: '#F8FAFC' }, // solid slate-700, near-white edge
   WALL: { fill: 'none', stroke: '#475569' }, // slate-600 interior wall
-  DRIVE_LANE: { fill: '#E2E8F0', stroke: '#CBD5E1' }, // asphalt: slate-200 / slate-300 edge
-  STREET: { fill: '#CBD5E1', stroke: '#94A3B8' }, // darker asphalt for the public road
+  STREET: { fill: '#CBD5E1', stroke: '#94A3B8' }, // asphalt, for the public road and internal aisles alike
   ENTRANCE: { fill: '#2563EB', stroke: '#2563EB' }, // blue opening rectangle on the boundary wall + caption
   LABEL: { fill: '#0F172A', stroke: 'rgba(255,255,255,0.85)' }, // text + halo
 }
@@ -22,21 +21,20 @@ export const ELEMENT_STROKE_WIDTH: Record<FloorElementKind, number> = {
   BOUNDARY: 2.5,
   COLUMN: 1,
   WALL: 1.75,
-  DRIVE_LANE: 1,
   STREET: 1,
   ENTRANCE: 2,
   LABEL: 3,
 }
 
+/** Street centerline dash, in meters. */
 export const ELEMENT_DASH: Partial<Record<FloorElementKind, string>> = {
-  STREET: '6 4',
+  STREET: '3 3',
 }
 
 export const ELEMENT_LABELS: Record<FloorElementKind, string> = {
   BOUNDARY: 'Boundary',
   COLUMN: 'Column',
   WALL: 'Wall',
-  DRIVE_LANE: 'Drive lane',
   STREET: 'Street',
   ENTRANCE: 'Entrance',
   LABEL: 'Label',
@@ -44,8 +42,9 @@ export const ELEMENT_LABELS: Record<FloorElementKind, string> = {
 
 // Real-world default sizes (meters) - used when style.widthM / radiusM are absent.
 export const BOUNDARY_WALL_THICKNESS_M = 0.3 // exterior perimeter wall poché band width
-export const LANE_DEFAULT_WIDTH_M = 6
 export const STREET_DEFAULT_WIDTH_M = 7
+export const STREET_EDGE_M = 0.15 // edge line, drawn inside the street's width
+export const STREET_CENTERLINE_MIN_WIDTH_M = 5 // narrower streets are a single lane
 export const COLUMN_DEFAULT_RADIUS_M = 0.3
 
 // Editor / map chrome.

@@ -3,7 +3,8 @@ import type { FloorElement, Geometry } from '../../../types'
 import type { FloorElementInput } from '../../../api/floorElements'
 import { closestPointOnPath, distance, snapToGrid, type Point } from '../geometry'
 import { elementHitTest } from '../floorElements'
-import { COLUMN_DEFAULT_RADIUS_M } from '../floorElementStyles'
+import { COLUMN_DEFAULT_RADIUS_M, STREET_DEFAULT_WIDTH_M } from '../floorElementStyles'
+import { snapStreetPoint } from './streetSnap'
 import { snapWallPoint, wallOutcome, type WallSnap } from './wallSnap'
 import {
   TOOL_SHAPE,
@@ -11,6 +12,7 @@ import {
   type ColumnSetup,
   type DraftState,
   type EditorTool,
+  type StreetSetup,
 } from './types'
 
 export interface UseDrawingToolArgs {
@@ -23,6 +25,7 @@ export interface UseDrawingToolArgs {
   snapEnabled: boolean
   boundaryRing: Point[] | null
   columnSetup: ColumnSetup
+  streetSetup: StreetSetup
   onCreate: (input: FloorElementInput) => void
   setSelectedElementId: Dispatch<SetStateAction<string | null>>
 }
@@ -38,6 +41,7 @@ export function useDrawingTool(args: UseDrawingToolArgs) {
     snapEnabled,
     boundaryRing,
     columnSetup,
+    streetSetup,
     onCreate,
     setSelectedElementId,
   } = args
@@ -75,11 +79,18 @@ export function useDrawingTool(args: UseDrawingToolArgs) {
       if (tool === 'entrance') {
         return boundaryRing ? closestPointOnPath(worldRaw, boundaryRing, true).point : worldRaw
       }
-      if (snapEnabled && gridStepM > 0) return snapToGrid(worldRaw, gridStepM)
+      if (snapEnabled && gridStepM > 0 && tool !== 'street') return snapToGrid(worldRaw, gridStepM)
       const anchor =
         draft?.mode === 'shape' && draft.vertices.length > 0
           ? draft.vertices[draft.vertices.length - 1]
           : null
+      if (tool === 'street') {
+        return snapStreetPoint(worldRaw, {
+          anchor,
+          ring: boundaryRing,
+          gridStepM: snapEnabled ? gridStepM : 0,
+        })
+      }
       if (!anchor) return worldRaw
       const dx = worldRaw[0] - anchor[0]
       const dy = worldRaw[1] - anchor[1]
@@ -159,6 +170,16 @@ export function useDrawingTool(args: UseDrawingToolArgs) {
         setDraft(null)
         return
       }
+      if (tool === 'street' && vertices.length === 2) {
+        onCreate({
+          kind: 'STREET',
+          geometry: { type: 'LineString', coordinates: vertices },
+          style: { widthM: streetSetup.widthM > 0 ? streetSetup.widthM : STREET_DEFAULT_WIDTH_M },
+        })
+        setDraft(null)
+        setToolState('select')
+        return
+      }
       if (tool === 'wall' && vertices.length === 2) {
         const outcome = wallOutcome(vertices[0], pt, wallSources)
         if (outcome === 'duplicate') return
@@ -184,6 +205,7 @@ export function useDrawingTool(args: UseDrawingToolArgs) {
       draft,
       boundaryRing,
       columnSetup,
+      streetSetup,
       onCreate,
       setDraft,
       setSelectedElementId,

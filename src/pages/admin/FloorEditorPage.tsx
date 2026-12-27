@@ -103,6 +103,23 @@ export function FloorEditorPage() {
     return id
   }, [editor])
 
+  const selectOnlySpot = useCallback(
+    (spot: Spot) => {
+      editor.selectElement(null)
+      setSelectedElementIds(new Set())
+      setSelectedSpotIds(new Set([spot.id]))
+    },
+    [editor],
+  )
+
+  const selectOnlyElement = useCallback(
+    (element: FloorElement) => {
+      clearSelection()
+      editor.selectElement(element.id)
+    },
+    [editor, clearSelection],
+  )
+
   const handleSpotClick = useCallback(
     (spot: Spot, event: MouseEvent) => {
       if (event.shiftKey || event.metaKey || event.ctrlKey) {
@@ -111,11 +128,9 @@ export function FloorEditorPage() {
         setSelectedSpotIds((prev) => toggled(prev, spot.id))
         return
       }
-      editor.selectElement(null)
-      setSelectedElementIds(new Set())
-      setSelectedSpotIds(new Set([spot.id]))
+      selectOnlySpot(spot)
     },
-    [editor, takeEditedElement],
+    [selectOnlySpot, takeEditedElement],
   )
 
   const handleElementClick = useCallback(
@@ -130,10 +145,9 @@ export function FloorEditorPage() {
         })
         return
       }
-      clearSelection()
-      editor.selectElement(element.id)
+      selectOnlyElement(element)
     },
-    [editor, takeEditedElement, clearSelection],
+    [selectOnlyElement, takeEditedElement],
   )
 
   const handleMarqueeSelect = useCallback(
@@ -282,8 +296,10 @@ export function FloorEditorPage() {
                   editor={editor}
                   spotRowTool={spotRow}
                   onSpotClick={handleSpotClick}
+                  onSpotDragStart={selectOnlySpot}
                   onSpotDragEnd={handleDragEnd}
                   onElementClick={handleElementClick}
+                  onElementDragStart={selectOnlyElement}
                   onSelectionDragEnd={handleSelectionDragEnd}
                   onMarqueeSelect={handleMarqueeSelect}
                   onCanvasClick={clearSelection}

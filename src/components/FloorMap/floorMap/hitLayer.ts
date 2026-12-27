@@ -69,7 +69,8 @@ export function bindHitLayer(
     .on('mousemove', (event: MouseEvent) => {
       const world = d3.pointer(event, viewportNode) as Point
       cursorRef.current = world
-      if (activeEditor.draft?.mode === 'shape' || activeEditor.tool === 'wall') redrawOverlay(d3.zoomTransform(svgEl).k || 1)
+      const previews = activeEditor.tool === 'wall' || activeEditor.tool === 'street'
+      if (activeEditor.draft?.mode === 'shape' || previews) redrawOverlay(d3.zoomTransform(svgEl).k || 1)
       if (rowActive && spotRowTool?.baseline) {
         spotRowTool.handlePointerMove(world)
         redrawOverlay(d3.zoomTransform(svgEl).k || 1)

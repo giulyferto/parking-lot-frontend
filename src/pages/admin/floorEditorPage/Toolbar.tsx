@@ -5,8 +5,9 @@ import type { UndoStackBag } from '../useUndoStack'
 import { TOOLS, TOOL_HINT } from './constants'
 import { ColumnSetupPopover } from './ColumnSetupPopover'
 import { RowSetupPopover } from './RowSetupPopover'
+import { StreetSetupPopover } from './StreetSetupPopover'
 
-const TOOLS_WITH_SETUP: EditorTool[] = ['spotRow', 'column']
+const TOOLS_WITH_SETUP: EditorTool[] = ['spotRow', 'column', 'street']
 
 export function ToolStrip({
   tool,
@@ -66,6 +67,9 @@ export function ToolStrip({
             )}
             {active && setupOpen && value === 'column' && (
               <ColumnSetupPopover editor={editor} onClose={onClose} />
+            )}
+            {active && setupOpen && value === 'street' && (
+              <StreetSetupPopover editor={editor} onClose={onClose} />
             )}
           </div>
         )

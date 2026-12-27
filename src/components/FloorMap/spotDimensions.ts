@@ -71,7 +71,7 @@ export const ROW_ANGLE_MAX_DEG = 90
 /**
  * Informational drive-aisle width (meters) for a double-loaded row, at the
  * angles above - shown as a hint in the row panel, not enforced anywhere.
- * 90 deg two-way already equals LANE_DEFAULT_WIDTH_M (6).
+ * 90 deg two-way is 6 m.
  */
 const AISLE_WIDTH_BREAKPOINTS: [number, number][] = [
   [30, 3.0], // one-way, tight

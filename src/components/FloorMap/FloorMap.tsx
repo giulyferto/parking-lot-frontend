@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useRef } from 'react'
 import * as d3 from 'd3'
 import type { FloorElement, Spot } from '../../types'
 import { FILL_GRID_PATTERN_ID, GRID_STROKE, gridStrokeOn, ZOOM_SCALE_EXTENT } from './floorElementStyles'
-import { bboxOfGeometry, bboxOfSpots, unionBbox, type Bbox, type Point } from './geometry'
+import { bboxOfElement } from './floorElements'
+import { bboxOfSpots, unionBbox, type Bbox, type Point } from './geometry'
 import type { FloorPlanEditorBag } from './useFloorPlanEditor'
 import type { SpotRowToolBag } from './useSpotRowTool'
 import { useSpaceHeld } from './useSpaceHeld'
@@ -30,8 +31,12 @@ interface FloorMapProps {
   /** Dragging anywhere moves the map instead of using the current tool. */
   panMode?: boolean
   onSpotClick?: (spot: Spot, event: MouseEvent) => void
+  /** A spot that wasn't selected started being dragged. */
+  onSpotDragStart?: (spot: Spot) => void
   onSpotDragEnd?: (spot: Spot, posX: number, posY: number) => void
   onElementClick?: (element: FloorElement, event: MouseEvent) => void
+  /** An element that wasn't selected started being dragged. */
+  onElementDragStart?: (element: FloorElement) => void
   /** Drag-end of a multi-selection (spots and/or elements), as one shared offset in meters. */
   onSelectionDragEnd?: (dx: number, dy: number) => void
   onMarqueeSelect?: (spotIds: string[], elementIds: string[], additive: boolean) => void
@@ -52,8 +57,10 @@ export function FloorMap({
   fitToken,
   panMode,
   onSpotClick,
+  onSpotDragStart,
   onSpotDragEnd,
   onElementClick,
+  onElementDragStart,
   onSelectionDragEnd,
   onMarqueeSelect,
   onCanvasClick,
@@ -89,7 +96,7 @@ export function FloorMap({
     const boundary = els.find((e) => e.kind === 'BOUNDARY')
     const box: Bbox = unionBbox([
       bboxOfSpots(spots),
-      ...els.map((e) => bboxOfGeometry(e.geometry)),
+      ...els.map(bboxOfElement),
     ]) ?? { minX: 0, minY: 0, maxX: 0, maxY: 0 }
 
     const drafting = !!editor?.draft || (!!spotRowTool?.active && !!spotRowTool.baseline)
@@ -196,6 +203,7 @@ export function FloorMap({
       boundary,
       selection,
       onElementClick,
+      onElementDragStart,
     })
 
     const hit = viewport.select<SVGRectElement>('rect.hit')
@@ -218,6 +226,7 @@ export function FloorMap({
       labelFont: 11 / (viewToPx * k0),
       snapStepM: editor?.gridStepM ?? 0,
       onSpotClick,
+      onSpotDragStart,
       onSpotDragEnd,
     })
 
@@ -233,8 +242,10 @@ export function FloorMap({
     gridStepM,
     fitToken,
     onSpotClick,
+    onSpotDragStart,
     onSpotDragEnd,
     onElementClick,
+    onElementDragStart,
     onSelectionDragEnd,
     onMarqueeSelect,
     onCanvasClick,

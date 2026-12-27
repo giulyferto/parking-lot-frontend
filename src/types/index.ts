@@ -64,7 +64,7 @@ export interface Spot {
 
 /**
  * A non-spot thing drawn on the floor plan: the outer boundary wall, columns,
- * interior walls, drive lanes, the street outside, entrances, text labels.
+ * interior walls, streets (public or internal), entrances, text labels.
  * One flexible list keyed by `kind` rather than a table per kind. Geometry
  * coordinates are meters in the same floor-local space as Spot positions.
  * Mirrors the backend's FloorElement - keep the two in sync.
@@ -73,7 +73,6 @@ export type FloorElementKind =
   | 'BOUNDARY' // outer wall polygon - at most one per floor
   | 'COLUMN' // structural column
   | 'WALL' // interior wall segment
-  | 'DRIVE_LANE' // internal drive aisle
   | 'STREET' // public street / approach road
   | 'ENTRANCE' // vehicle entry/exit - 2-point line on the BOUNDARY, drawn as an opening rectangle in the wall
   | 'LABEL' // free-text annotation
@@ -102,7 +101,7 @@ export interface FloorElementStyle {
   stroke?: string
   strokeWidth?: number // screen px, drawn with vector-effect: non-scaling-stroke
   strokeDasharray?: string
-  widthM?: number // DRIVE_LANE / STREET: real lane width in meters; BOUNDARY: wall thickness in meters
+  widthM?: number // STREET: real width in meters; BOUNDARY: wall thickness in meters
   radiusM?: number // COLUMN: radius in meters (half the side for a square column)
   shape?: ColumnShape // COLUMN: default 'circle'
   label?: string // LABEL text; optional caption on any kind

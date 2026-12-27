@@ -1,6 +1,7 @@
 import * as d3 from 'd3'
 import type { FloorElement, Geometry } from '../../types'
 import {
+  bboxOfGeometry,
   bboxesIntersect,
   distance,
   formatMeters,
@@ -16,8 +17,9 @@ import {
   ELEMENT_DASH,
   ELEMENT_STROKE_WIDTH,
   FILL_GRID_PATTERN_ID,
-  LANE_DEFAULT_WIDTH_M,
+  STREET_CENTERLINE_MIN_WIDTH_M,
   STREET_DEFAULT_WIDTH_M,
+  STREET_EDGE_M,
 } from './floorElementStyles'
 
 export interface RenderContext {
@@ -44,8 +46,21 @@ export function pathDForGeometry(g: Geometry, close: boolean): string {
   )
 }
 
-function laneWidth(el: FloorElement): number {
-  return el.style?.widthM ?? (el.kind === 'STREET' ? STREET_DEFAULT_WIDTH_M : LANE_DEFAULT_WIDTH_M)
+function streetWidth(el: FloorElement): number {
+  return el.style?.widthM ?? STREET_DEFAULT_WIDTH_M
+}
+
+/** Extent as drawn: streets reach half their width past their centerline. */
+export function bboxOfElement(el: FloorElement): Bbox {
+  const box = bboxOfGeometry(el.geometry)
+  if (el.kind !== 'STREET') return box
+  const half = streetWidth(el) / 2
+  return {
+    minX: box.minX - half,
+    minY: box.minY - half,
+    maxX: box.maxX + half,
+    maxY: box.maxY + half,
+  }
 }
 
 /**
@@ -90,7 +105,12 @@ export function renderElement(
         // far enough that the band collapses below a pixel.
         const wallM = el.style?.widthM ?? BOUNDARY_WALL_THICKNESS_M
         if (fill !== 'none') {
-          addPath(ringD, { fill, 'fill-opacity': opacity, stroke: 'none' })
+          // Only the wall itself grabs the pointer: inside the lot is canvas, so
+          // dragging there draws a selection box with or without a fill.
+          addPath(ringD, { fill, 'fill-opacity': opacity, stroke: 'none' }).style(
+            'pointer-events',
+            'none',
+          )
           // The fill hides the canvas grid, so repeat it on top. FloorMap blanks
           // this pattern while the grid is off.
           addPath(ringD, { fill: `url(#${FILL_GRID_PATTERN_ID})`, stroke: 'none' }).style(
@@ -149,25 +169,21 @@ export function renderElement(
         'stroke-dasharray': dash,
       })
     } else if (geom.type === 'LineString') {
-      if (el.kind === 'DRIVE_LANE' || el.kind === 'STREET') {
-        const w = laneWidth(el)
-        // Edge band behind, fill band in front - a cheap outlined-lane look.
-        addPath(pathDForGeometry(geom, false), {
-          fill: 'none',
-          stroke,
-          'stroke-width': w + 0.6,
-          'stroke-linecap': 'round',
-          'stroke-linejoin': 'round',
-        }).style('vector-effect', null)
-        addPath(pathDForGeometry(geom, false), {
-          fill: 'none',
-          stroke: fill === 'none' ? colors.fill : fill,
-          'stroke-width': w,
-          'stroke-linecap': 'round',
-          'stroke-linejoin': 'round',
-          'stroke-dasharray': dash,
-          'stroke-opacity': opacity,
-        }).style('vector-effect', null)
+      if (el.kind === 'STREET') {
+        // Flat-ended asphalt exactly `w` wide, edge lines included.
+        const w = streetWidth(el)
+        const d = pathDForGeometry(geom, false)
+        const band = (color: string, widthM: number) =>
+          addPath(d, {
+            fill: 'none',
+            stroke: color,
+            'stroke-width': widthM,
+            'stroke-linejoin': 'round',
+            'stroke-opacity': opacity,
+          }).style('vector-effect', null)
+        band(stroke, w)
+        band(fill === 'none' ? colors.fill : fill, Math.max(w - STREET_EDGE_M * 2, w * 0.5))
+        if (w >= STREET_CENTERLINE_MIN_WIDTH_M) band('#FFFFFF', 0.15).attr('stroke-dasharray', dash)
       } else if (el.kind === 'ENTRANCE') {
         // A real-plan opening in the perimeter wall: a thin rectangle spanning
         // that stretch of the boundary (strokes finer than the wall), the wall
@@ -318,7 +334,7 @@ export function elementHitTest(
         return el
       }
     } else if (g.type === 'LineString') {
-      const tol = el.kind === 'DRIVE_LANE' || el.kind === 'STREET' ? Math.max(tolM, laneWidth(el) / 2) : tolM
+      const tol = el.kind === 'STREET' ? Math.max(tolM, streetWidth(el) / 2) : tolM
       if (distToPolyline(world, g.coordinates) <= tol) return el
     } else {
       const r = Math.max(tolM, (el.style?.radiusM ?? COLUMN_DEFAULT_RADIUS_M) + tolM)

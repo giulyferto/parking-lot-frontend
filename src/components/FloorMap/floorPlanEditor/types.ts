@@ -8,7 +8,6 @@ export type EditorTool =
   | 'boundary'
   | 'column'
   | 'wall'
-  | 'lane'
   | 'street'
   | 'entrance'
   | 'calibrate'
@@ -20,7 +19,6 @@ export const TOOL_SHAPE: Partial<
 > = {
   boundary: { kind: 'BOUNDARY', geomType: 'Polygon' },
   wall: { kind: 'WALL', geomType: 'LineString' },
-  lane: { kind: 'DRIVE_LANE', geomType: 'LineString' },
   street: { kind: 'STREET', geomType: 'LineString' },
   entrance: { kind: 'ENTRANCE', geomType: 'LineString' },
 }
@@ -36,6 +34,11 @@ export const LENGTH_SNAP_M = 0.05
 export interface ColumnSetup {
   shape: ColumnShape
   sizeM: number
+}
+
+/** What the next street drawn by the `street` tool looks like. */
+export interface StreetSetup {
+  widthM: number
 }
 
 export type DraftState =
@@ -71,6 +74,8 @@ export interface FloorPlanEditorBag {
   rulerLengthM: number | null
   columnSetup: ColumnSetup
   setColumnSetup: (patch: Partial<ColumnSetup>) => void
+  streetSetup: StreetSetup
+  setStreetSetup: (patch: Partial<StreetSetup>) => void
   snapEnabled: boolean
   gridStepM: number
   /**

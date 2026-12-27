@@ -11,6 +11,8 @@ export interface SpotsLayerCtx {
   /** Grid step in meters that drags snap to; 0 = off. */
   snapStepM: number
   onSpotClick?: (spot: Spot, event: MouseEvent) => void
+  /** An unselected spot started moving. */
+  onSpotDragStart?: (spot: Spot) => void
   onSpotDragEnd?: (spot: Spot, posX: number, posY: number) => void
 }
 
@@ -22,7 +24,7 @@ export function renderSpotsLayer(
   spots: Spot[],
   ctx: SpotsLayerCtx,
 ): void {
-  const { selection, selectMode, labelFont, snapStepM, onSpotClick, onSpotDragEnd } = ctx
+  const { selection, selectMode, labelFont, snapStepM, onSpotClick, onSpotDragStart, onSpotDragEnd } = ctx
   const selectedSpotIds = selection.spotIds
 
   const groups = viewport
@@ -87,7 +89,10 @@ export function renderSpotsLayer(
       if (!node.__moved) {
         node.__moved = true
         if (node.__grouped) selection.setDragging(true)
-        else d3.select(this).raise().classed('is-dragging', true)
+        else {
+          d3.select(this).raise().classed('is-dragging', true)
+          if (!selectedSpotIds.has(d.id)) onSpotDragStart?.(d)
+        }
       }
       const [dx, dy] = moveOf(event, d)
       if (node.__grouped) {

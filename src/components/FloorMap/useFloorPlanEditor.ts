@@ -1,11 +1,12 @@
 import { useCallback, useMemo, useState } from 'react'
 import { minVertices } from './geometry'
-import { COLUMN_DEFAULT_RADIUS_M } from './floorElementStyles'
+import { COLUMN_DEFAULT_RADIUS_M, STREET_DEFAULT_WIDTH_M } from './floorElementStyles'
 import {
   type ColumnSetup,
   type DraftState,
   type EditorTool,
   type FloorPlanEditorBag,
+  type StreetSetup,
   type UseFloorPlanEditorOptions,
 } from './floorPlanEditor/types'
 import { useDrawingTool } from './floorPlanEditor/useDrawingTool'
@@ -37,6 +38,11 @@ export function useFloorPlanEditor(opts: UseFloorPlanEditorOptions): FloorPlanEd
     setColumnSetupState((prev) => ({ ...prev, ...patch }))
   }, [])
 
+  const [streetSetup, setStreetSetupState] = useState<StreetSetup>({ widthM: STREET_DEFAULT_WIDTH_M })
+  const setStreetSetup = useCallback((patch: Partial<StreetSetup>) => {
+    setStreetSetupState((prev) => ({ ...prev, ...patch }))
+  }, [])
+
   // The perimeter ring, if one is drawn. An ENTRANCE is an opening *in* this
   // wall, so its points are always projected onto it (draw preview, click,
   // vertex drag) rather than snapped to the grid.
@@ -66,6 +72,7 @@ export function useFloorPlanEditor(opts: UseFloorPlanEditorOptions): FloorPlanEd
     snapEnabled,
     boundaryRing,
     columnSetup,
+    streetSetup,
     onCreate,
     setSelectedElementId,
   })
@@ -124,6 +131,8 @@ export function useFloorPlanEditor(opts: UseFloorPlanEditorOptions): FloorPlanEd
       rulerLengthM,
       columnSetup,
       setColumnSetup,
+      streetSetup,
+      setStreetSetup,
       snapEnabled,
       gridStepM,
       snapDraftPoint,
@@ -153,6 +162,8 @@ export function useFloorPlanEditor(opts: UseFloorPlanEditorOptions): FloorPlanEd
       rulerLengthM,
       columnSetup,
       setColumnSetup,
+      streetSetup,
+      setStreetSetup,
       snapEnabled,
       gridStepM,
       snapDraftPoint,
